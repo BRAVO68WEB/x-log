@@ -108,6 +108,25 @@ describe("API integration (createApp)", () => {
     expect([401, 403]).toContain(res.status);
   });
 
+  test("POST /mcp without credentials is 401", async () => {
+    const res = await app.request("/mcp", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        accept: "application/json, text/event-stream",
+      },
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: 1,
+        method: "initialize",
+        params: {},
+      }),
+    });
+    expect(res.status).toBe(401);
+    const body = (await res.json()) as { error?: { code?: number } };
+    expect(body.error?.code).toBe(-32001);
+  });
+
   test("GET /api/openapi.json is JSON", async () => {
     const res = await app.request("/api/openapi.json");
     // openapi handler may 200 even without all routes introspected
@@ -142,6 +161,45 @@ describe("API integration (optional live DB)", () => {
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body).toBeTruthy();
+  });
+
+  test("POST /mcp initialize does not throw missing ExecutionContext when DB up", async () => {
+    if (!dbOk) {
+      console.warn("skip: database not reachable");
+      return;
+    }
+    const { getMcpApiKey } = await import("./mcp/context");
+    const apiKey = getMcpApiKey();
+    if (!apiKey) {
+      console.warn("skip: no MCP api key");
+      return;
+    }
+    const app = createApp({ quiet: true, disableRateLimit: true });
+    const res = await app.request("/mcp", {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${apiKey}`,
+        "content-type": "application/json",
+        accept: "application/json, text/event-stream",
+      },
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: 1,
+        method: "initialize",
+        params: {
+          protocolVersion: "2025-03-26",
+          capabilities: {},
+          clientInfo: { name: "integration-test", version: "0.0.0" },
+        },
+      }),
+    });
+    // 503: instance key matched but no actor user. 200: handshake completed on Bun.
+    expect(res.status).not.toBe(500);
+    expect([200, 503]).toContain(res.status);
+    if (res.status === 200) {
+      const body = (await res.json()) as { result?: { serverInfo?: { name?: string } } };
+      expect(body.result?.serverInfo?.name).toBe("x-log");
+    }
   });
 
   test("GET /api/posts returns list shape when DB up", async () => {
