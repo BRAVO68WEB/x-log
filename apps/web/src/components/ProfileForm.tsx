@@ -211,7 +211,7 @@ export function ProfileForm({ username }: { username: string }) {
         {/* Basic Info - 2x1 */}
         <BentoCard size="2x1" index={0} accent>
           <BentoCardHeader>
-            <h3 className="text-lg font-semibold font-heading">Basic Info</h3>
+            <h3 className="type-kicker">Basic Info</h3>
           </BentoCardHeader>
           <BentoCardContent>
             <div className="space-y-4">
@@ -241,7 +241,7 @@ export function ProfileForm({ username }: { username: string }) {
         {/* Avatar / Banner upload - 1x1 */}
         <BentoCard size="1x1" index={1} accent>
           <BentoCardHeader>
-            <h3 className="text-lg font-semibold font-heading">Media</h3>
+            <h3 className="type-kicker">Media</h3>
           </BentoCardHeader>
           <BentoCardContent>
             <div className="space-y-4">
@@ -333,7 +333,7 @@ export function ProfileForm({ username }: { username: string }) {
         {/* Social Links - full */}
         <BentoCard size="full" index={2} accent>
           <BentoCardHeader>
-            <h3 className="text-lg font-semibold font-heading">Social Links</h3>
+            <h3 className="type-kicker">Social Links</h3>
           </BentoCardHeader>
           <BentoCardContent>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -410,7 +410,7 @@ export function ProfileForm({ username }: { username: string }) {
         {/* Support - 1x1 */}
         <BentoCard size="1x1" index={3} accent>
           <BentoCardHeader>
-            <h3 className="text-lg font-semibold font-heading">Support</h3>
+            <h3 className="type-kicker">Support</h3>
           </BentoCardHeader>
           <BentoCardContent>
             <div className="space-y-4">
@@ -442,7 +442,7 @@ export function ProfileForm({ username }: { username: string }) {
         {/* Nostr - 1x1 (expands as needed) */}
         <BentoCard size="2x1" index={4} accent>
           <BentoCardHeader>
-            <h3 className="text-lg font-semibold font-heading">Nostr</h3>
+            <h3 className="type-kicker">Nostr</h3>
           </BentoCardHeader>
           <BentoCardContent>
             <NostrSection

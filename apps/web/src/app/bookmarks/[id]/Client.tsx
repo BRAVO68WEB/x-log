@@ -5,6 +5,7 @@ import { useMutation } from "react-query";
 import { Button } from "@/components/ui/button";
 import { ArrowLeft, ExternalLink, Trash2, Bookmark } from "lucide-react";
 import { bookmarksApi } from "@/lib/api";
+import { PageShell } from "@/components/layout/PageShell";
 
 export default function BookmarkDetailClient() {
   const router = useRouter();
@@ -26,14 +27,14 @@ export default function BookmarkDetailClient() {
   );
 
   return (
-    <main className="min-h-screen py-8 px-4">
+    <PageShell variant="list">
       <div className="max-w-3xl mx-auto">
         <div className="flex items-center gap-4 mb-8">
           <Button variant="ghost" size="sm" onClick={() => router.push("/bookmarks")}>
             <ArrowLeft className="h-4 w-4" />
           </Button>
           <div className="flex-1">
-            <h1 className="text-4xl font-normal tracking-[-0.03em] font-heading">Bookmark</h1>
+            <h1 className="type-h1">Bookmark</h1>
           </div>
         </div>
 
@@ -62,6 +63,6 @@ export default function BookmarkDetailClient() {
           </div>
         </div>
       </div>
-    </main>
+    </PageShell>
   );
 }

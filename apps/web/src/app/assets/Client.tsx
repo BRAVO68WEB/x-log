@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
 import toast, { Toaster } from "react-hot-toast";
+import { PageShell } from "@/components/layout/PageShell";
 
 function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
@@ -108,10 +109,10 @@ export default function AssetsClient() {
   const items = data?.items || [];
 
   return (
-    <main className="min-h-screen py-8 px-4">
+    <PageShell variant="read">
       <div className="max-w-6xl mx-auto">
         <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
-          <h1 className="text-3xl font-normal tracking-[-0.02em] font-heading">Assets</h1>
+          <h1 className="type-h1">Assets</h1>
           <div className="flex flex-wrap items-center gap-2">
             <Button
               variant="outline"
@@ -270,6 +271,6 @@ export default function AssetsClient() {
         )}
       </div>
       <Toaster position="top-right" toastOptions={{ duration: 3000 }} />
-    </main>
+    </PageShell>
   );
 }

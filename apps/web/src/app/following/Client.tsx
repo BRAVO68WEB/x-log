@@ -9,6 +9,7 @@ import { LoadingSpinner } from "@/components/LoadingSpinner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { PageShell } from "@/components/layout/PageShell";
 
 function httpHref(value: string): string | null {
   try {
@@ -86,9 +87,9 @@ export default function FollowingClient() {
 
   if (!isAuthenticated) {
     return (
-      <main className="min-h-screen py-10 px-4">
+      <PageShell variant="list">
         <div className="mx-auto max-w-3xl text-center">
-          <h1 className="text-4xl font-normal tracking-[-0.03em] font-heading">Following</h1>
+          <h1 className="type-h1">Following</h1>
           <p className="mt-3 text-muted-foreground">
             Sign in to view posts from followed fediverse profiles.
           </p>
@@ -96,16 +97,16 @@ export default function FollowingClient() {
             <Button>Login</Button>
           </Link>
         </div>
-      </main>
+      </PageShell>
     );
   }
 
   return (
-    <main className="min-h-screen py-10 px-4">
+    <PageShell variant="list">
       <div className="mx-auto max-w-4xl">
         <div className="mb-8 flex items-end justify-between gap-4">
           <div>
-            <h1 className="text-4xl font-normal tracking-[-0.03em] font-heading">Following</h1>
+            <h1 className="type-h1">Following</h1>
             <p className="mt-2 text-muted-foreground">
               Latest posts received from profiles followed by the primary profile.
             </p>
@@ -157,6 +158,6 @@ export default function FollowingClient() {
           </div>
         )}
       </div>
-    </main>
+    </PageShell>
   );
 }

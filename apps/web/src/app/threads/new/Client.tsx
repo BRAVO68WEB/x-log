@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
 import { threadsApi } from "@/lib/api";
 import { Plus, Trash2, GripVertical, ArrowLeft } from "lucide-react";
+import { PageShell } from "@/components/layout/PageShell";
 
 interface ThreadPostDraft {
   id: string;
@@ -77,14 +78,14 @@ export default function NewThreadClient() {
   };
 
   return (
-    <main className="min-h-screen py-8 px-4">
-      <div className="max-w-2xl mx-auto">
+    <PageShell variant="list">
+      <div className="mx-auto w-full">
         <div className="flex items-center gap-4 mb-8">
           <Button variant="ghost" size="sm" onClick={() => router.back()}>
             <ArrowLeft className="h-4 w-4" />
           </Button>
           <div className="flex-1">
-            <h1 className="text-4xl font-normal tracking-[-0.03em] font-heading">New Thread</h1>
+            <h1 className="type-h1">New Thread</h1>
             <p className="text-muted-foreground mt-1">
               Create a thread of connected posts ({posts.length} posts)
             </p>
@@ -214,6 +215,6 @@ export default function NewThreadClient() {
           </div>
         </form>
       </div>
-    </main>
+    </PageShell>
   );
 }

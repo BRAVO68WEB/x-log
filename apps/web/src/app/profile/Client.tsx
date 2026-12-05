@@ -6,25 +6,26 @@ import { OIDCAccountsSection } from "@/components/OIDCAccountsSection";
 import { McpKeysSection } from "@/components/McpKeysSection";
 import { Card, CardContent } from "@/components/ui/card";
 import { useAuth } from "@/hooks/useAuth";
+import { PageShell } from "@/components/layout/PageShell";
 
 export default function ProfileClient() {
   const { user, loading } = useAuth();
 
   if (loading) {
     return (
-      <main className="min-h-screen p-8">
+      <PageShell variant="form">
         <div className="max-w-4xl mx-auto flex justify-center items-center min-h-[400px]">
           <LoadingSpinner size="lg" />
         </div>
-      </main>
+      </PageShell>
     );
   }
 
   if (!user) {
     return (
-      <main className="min-h-screen py-8 px-4">
+      <PageShell variant="form">
         <div className="max-w-4xl mx-auto">
-          <h1 className="text-4xl font-normal tracking-[-0.03em] mb-8 font-heading">
+          <h1 className="type-h1 mb-8">
             Your Profile
           </h1>
           <Card>
@@ -33,14 +34,14 @@ export default function ProfileClient() {
             </CardContent>
           </Card>
         </div>
-      </main>
+      </PageShell>
     );
   }
 
   return (
-    <main className="bg-transparent py-8 px-4">
+    <PageShell variant="form">
       <div className="max-w-4xl mx-auto space-y-8">
-        <h1 className="text-4xl font-normal tracking-[-0.03em] font-heading">Edit Profile</h1>
+        <h1 className="type-h1">Edit Profile</h1>
 
         <Card>
           <CardContent className="p-6">
@@ -52,6 +53,6 @@ export default function ProfileClient() {
 
         <McpKeysSection />
       </div>
-    </main>
+    </PageShell>
   );
 }

@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
 import { linksApi } from "@/lib/api";
 import { X, Plus, Globe } from "lucide-react";
+import { PageShell } from "@/components/layout/PageShell";
 
 export default function NewLinkPage() {
   const router = useRouter();
@@ -60,20 +61,20 @@ export default function NewLinkPage() {
 
   if (createMutation.isLoading) {
     return (
-      <main className="min-h-screen py-8 px-4">
+      <PageShell variant="list">
         <div className="max-w-3xl mx-auto flex justify-center items-center min-h-[400px]">
           <LoadingSpinner size="lg" />
         </div>
-      </main>
+      </PageShell>
     );
   }
 
   return (
-    <main className="min-h-screen py-8 px-4">
+    <PageShell variant="list">
       <div className="max-w-3xl mx-auto">
         <div className="flex items-center justify-between mb-8">
           <div>
-            <h1 className="text-4xl font-normal tracking-[-0.03em] font-heading">Add Link</h1>
+            <h1 className="type-h1">Add Link</h1>
             <p className="text-muted-foreground mt-2">Archive a link with OGP preview</p>
           </div>
           <Button variant="ghost" onClick={() => router.back()}>Cancel</Button>
@@ -134,6 +135,6 @@ export default function NewLinkPage() {
           </div>
         </form>
       </div>
-    </main>
+    </PageShell>
   );
 }

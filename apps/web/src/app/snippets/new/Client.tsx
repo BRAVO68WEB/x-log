@@ -10,6 +10,7 @@ import { LoadingSpinner } from "@/components/LoadingSpinner";
 import { snippetsApi } from "@/lib/api";
 import { X, Plus } from "lucide-react";
 import MonacoEditor from "@monaco-editor/react";
+import { PageShell } from "@/components/layout/PageShell";
 
 const LANGUAGES = [
   "javascript", "typescript", "python", "go", "rust", "java", "c", "cpp",
@@ -59,20 +60,20 @@ export default function NewSnippetPage() {
 
   if (createMutation.isLoading) {
     return (
-      <main className="min-h-screen py-8 px-4">
+      <PageShell variant="form">
         <div className="max-w-4xl mx-auto flex justify-center items-center min-h-[400px]">
           <LoadingSpinner size="lg" />
         </div>
-      </main>
+      </PageShell>
     );
   }
 
   return (
-    <main className="min-h-screen py-8 px-4">
+    <PageShell variant="form">
       <div className="max-w-4xl mx-auto">
         <div className="flex items-center justify-between mb-8">
           <div>
-            <h1 className="text-4xl font-normal tracking-[-0.03em] font-heading">New Snippet</h1>
+            <h1 className="type-h1">New Snippet</h1>
             <p className="text-muted-foreground mt-2">Create a new code snippet</p>
           </div>
           <Button variant="ghost" onClick={() => router.back()}>Cancel</Button>
@@ -161,6 +162,6 @@ export default function NewSnippetPage() {
           </div>
         </form>
       </div>
-    </main>
+    </PageShell>
   );
 }

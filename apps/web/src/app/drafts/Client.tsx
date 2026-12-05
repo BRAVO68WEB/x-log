@@ -21,6 +21,9 @@ import {
   Send,
 } from "lucide-react";
 import { withCsrf } from "@/lib/csrf";
+import { BentoGrid } from "@/components/ui/bento-grid";
+import { Stat } from "@/components/bento/Stat";
+import { PageShell } from "@/components/layout/PageShell";
 
 type FilterTab = "all" | "drafts" | "scheduled" | "published";
 
@@ -174,16 +177,11 @@ export default function DraftsClient() {
   const publishedCount = allPosts.filter((p) => !!p.published_at).length;
 
   return (
-    <main className="min-h-screen py-8 px-4">
+    <PageShell variant="list">
       <div className="max-w-3xl mx-auto">
         <div className="flex items-center justify-between mb-6">
           <div>
-            <h1 className="text-4xl font-normal tracking-[-0.03em] font-heading">
-              My Posts
-            </h1>
-            <p className="text-muted-foreground mt-1">
-              {draftCount} drafts · {scheduledCount} scheduled · {publishedCount} published
-            </p>
+            <h1 className="type-h1">My Posts</h1>
           </div>
           <div className="flex gap-2">
             <Button type="button" variant="outline" onClick={() => setImportOpen(true)}>
@@ -196,6 +194,12 @@ export default function DraftsClient() {
             </Link>
           </div>
         </div>
+
+        <BentoGrid columns={3} density="compact" className="mb-6">
+          <Stat label="Drafts" value={draftCount} index={0} />
+          <Stat label="Scheduled" value={scheduledCount} index={1} />
+          <Stat label="Published" value={publishedCount} index={2} />
+        </BentoGrid>
 
         {importOpen && (
           <div className="mb-6 rounded-lg border border-border bg-card p-4 space-y-3">
@@ -468,6 +472,6 @@ export default function DraftsClient() {
           </div>
         )}
       </div>
-    </main>
+    </PageShell>
   );
 }

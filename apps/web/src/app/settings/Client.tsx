@@ -39,6 +39,7 @@ import UsersTab from "./UsersTab";
 import FederationOpsPanel from "./FederationOpsPanel";
 import AnalyticsDashboard from "../analytics/AnalyticsDashboard";
 import { withCsrf } from "@/lib/csrf";
+import { PageShell } from "@/components/layout/PageShell";
 
 export default function SettingsClient() {
   const [activeTab, setActiveTab] = useState("general");
@@ -316,19 +317,19 @@ export default function SettingsClient() {
 
   if (loading || settingsQuery.isLoading) {
     return (
-      <main className="min-h-screen py-8 px-4">
+      <PageShell variant="admin">
         <div className="max-w-4xl mx-auto flex justify-center items-center min-h-[400px]">
           <LoadingSpinner size="lg" />
         </div>
-      </main>
+      </PageShell>
     );
   }
 
   return (
-    <main className="min-h-screen py-8 px-4">
+    <PageShell variant="admin">
       <div className="max-w-7xl mx-auto">
         <div className="mb-6 sm:mb-8">
-          <h1 className="text-2xl sm:text-3xl md:text-4xl font-normal tracking-[-0.03em] font-heading">
+          <h1 className="type-h1">
             Instance Settings
           </h1>
           <p className="text-muted-foreground mt-2 text-sm sm:text-base">
@@ -942,6 +943,6 @@ export default function SettingsClient() {
           </form>
         </Tabs>
       </div>
-    </main>
+    </PageShell>
   );
 }

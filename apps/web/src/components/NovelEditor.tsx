@@ -23,6 +23,8 @@ import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import toast from "react-hot-toast";
 import { cn } from "@/lib/utils";
+import { PageShell } from "@/components/layout/PageShell";
+import { editorStatusLabel } from "@/lib/editor-status";
 import {
   CheckSquare,
   Code,
@@ -297,6 +299,8 @@ interface EditorProps {
     summary?: string
   ) => void;
   saving?: boolean;
+  savedAt?: Date | null;
+  published?: boolean;
   publishLabel?: string;
   showAIToolbar?: boolean;
   sidebar?: React.ReactNode;
@@ -435,6 +439,8 @@ export default function Editor({
   onSave,
   onPublish,
   saving = false,
+  savedAt = null,
+  published = false,
   publishLabel = "Publish",
   showAIToolbar = true,
   sidebar,
@@ -599,9 +605,10 @@ export default function Editor({
 
   const slashRect = slashMenu?.clientRect?.() ?? null;
 
+  const statusLabel = editorStatusLabel({ saving, savedAt, published });
+
   return (
-    <div>
-      <div className="max-w-7xl mx-auto px-3 sm:px-6 py-4 sm:py-8">
+      <PageShell variant="write" as="div">
         <div className="mb-6 sm:mb-8">
           <input
             type="text"
@@ -784,8 +791,9 @@ export default function Editor({
             </div>
           )}
               <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-3 px-3 sm:px-4 py-3 border-t border-border bg-accent/50">
-                <div className="text-xs sm:text-sm text-muted-foreground text-center sm:text-left">
-                  {editor?.storage.characterCount.characters() || 0} characters
+                <div className="text-center text-xs text-muted-foreground sm:text-left sm:text-sm">
+                  <p>{statusLabel}</p>
+                  <p>{editor?.storage.characterCount.characters() || 0} characters</p>
                 </div>
                 <div className="flex flex-col-reverse sm:flex-row gap-2 sm:gap-3 w-full sm:w-auto">
                   <Button
@@ -813,7 +821,6 @@ export default function Editor({
           </aside>
         )}
         </div>
-      </div>
-    </div>
+    </PageShell>
   );
 }

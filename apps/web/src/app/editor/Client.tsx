@@ -31,6 +31,7 @@ export default function EditorClient({
 }: EditorClientProps) {
   const router = useRouter();
   const [saving, setSaving] = useState(false);
+  const [savedAt, setSavedAt] = useState<Date | null>(null);
   const [postId, setPostId] = useState<string | null>(initialPostId || null);
   const postIdRef = useRef<string | null>(initialPostId || null);
   const saveChain = useRef<Promise<unknown>>(Promise.resolve());
@@ -143,6 +144,7 @@ export default function EditorClient({
           postIdRef.current = post.id;
           setPostId(post.id);
         }
+        setSavedAt(new Date());
         toast.success("Draft saved!");
       } catch (error) {
         console.error("Failed to save draft:", error);
@@ -224,6 +226,8 @@ export default function EditorClient({
         onSave={handleSave}
         onPublish={handlePublish}
         saving={saving}
+        savedAt={savedAt}
+        published={isPublished}
         publishLabel={isPublished ? "Update" : "Publish"}
         sidebar={
           postId ? (

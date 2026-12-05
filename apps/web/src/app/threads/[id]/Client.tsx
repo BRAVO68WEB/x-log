@@ -11,6 +11,7 @@ import { LoadingSpinner } from "@/components/LoadingSpinner";
 import { threadsApi, type ThreadItem, type ThreadPost } from "@/lib/api";
 import { ArrowLeft, Heart, Plus, Clock } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
+import { PageShell } from "@/components/layout/PageShell";
 
 export default function ThreadViewClient(props: { params: Promise<{ id: string }> }) {
   const params = use(props.params);
@@ -24,24 +25,24 @@ export default function ThreadViewClient(props: { params: Promise<{ id: string }
 
   if (isLoading) {
     return (
-      <main className="min-h-screen py-8 px-4">
-        <div className="max-w-2xl mx-auto flex justify-center items-center min-h-[400px]">
+      <PageShell variant="list">
+        <div className="mx-auto w-full flex justify-center items-center min-h-[400px]">
           <LoadingSpinner size="lg" />
         </div>
-      </main>
+      </PageShell>
     );
   }
 
   if (!data) {
     return (
-      <main className="min-h-screen py-8 px-4">
-        <div className="max-w-2xl mx-auto text-center">
+      <PageShell variant="list">
+        <div className="mx-auto w-full text-center">
           <h1 className="text-2xl font-heading">Thread not found</h1>
           <Button variant="ghost" className="mt-4" onClick={() => router.push("/")}>
             <ArrowLeft className="mr-2 h-4 w-4" /> Go home
           </Button>
         </div>
-      </main>
+      </PageShell>
     );
   }
 
@@ -49,8 +50,8 @@ export default function ThreadViewClient(props: { params: Promise<{ id: string }
   const isOwner = user?.id === thread.user.id;
 
   return (
-    <main className="min-h-screen py-8 px-4">
-      <div className="max-w-2xl mx-auto">
+    <PageShell variant="list">
+      <div className="mx-auto w-full">
         {/* Header */}
         <div className="flex items-center gap-4 mb-6">
           <Button variant="ghost" size="sm" onClick={() => router.back()}>
@@ -158,6 +159,6 @@ export default function ThreadViewClient(props: { params: Promise<{ id: string }
           </div>
         )}
       </div>
-    </main>
+    </PageShell>
   );
 }

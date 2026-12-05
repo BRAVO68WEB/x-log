@@ -16,6 +16,7 @@ import { useMutation } from "react-query";
 import { useAuth } from "@/hooks/useAuth";
 import { postsApi } from "@/lib/api";
 import { AnalyticsBeacon } from "@/components/AnalyticsBeacon";
+import { PageShell } from "@/components/layout/PageShell";
 
 interface Post {
   id: string;
@@ -101,17 +102,17 @@ export default function PostClient(props: { params: Promise<{ id: string }> }) {
 
   if (loading || query.isLoading) {
     return (
-      <main className="min-h-screen py-8 px-4">
+      <PageShell variant="read">
         <div className="max-w-4xl mx-auto flex justify-center items-center min-h-[400px]">
           <LoadingSpinner size="lg" />
         </div>
-      </main>
+      </PageShell>
     );
   }
 
   if (!post) {
     return (
-      <main className="min-h-screen py-8 px-4">
+      <PageShell variant="read">
         <Card className="max-w-4xl mx-auto">
           <CardContent className="p-8 text-center">
             <h1 className="text-2xl font-normal tracking-[-0.02em] font-heading mb-2">
@@ -122,17 +123,17 @@ export default function PostClient(props: { params: Promise<{ id: string }> }) {
             </p>
           </CardContent>
         </Card>
-      </main>
+      </PageShell>
     );
   }
 
   return (
-    <main className="min-h-screen py-8 px-4">
+    <PageShell variant="read">
       <AnalyticsBeacon path={`/post/${post.id}`} postId={post.id} />
       <div className="max-w-6xl mx-auto flex gap-8">
         <Card className="flex-1 min-w-0">
           <CardContent className="p-8">
-            <h1 className="text-4xl font-normal tracking-[-0.03em] mb-4 font-heading">
+            <h1 className="type-h1 mb-4">
               {post.title}
             </h1>
             <div className="flex items-center gap-3 text-muted-foreground mb-4 pb-4">
@@ -204,7 +205,7 @@ export default function PostClient(props: { params: Promise<{ id: string }> }) {
             </div>
             <MermaidRenderer
               contentHtml={post.content_html}
-              className="prose prose-lg max-w-none"
+              className="prose prose-lg max-w-[68ch]"
             />
             {post.hashtags && post.hashtags.length > 0 && (
               <>
@@ -229,6 +230,6 @@ export default function PostClient(props: { params: Promise<{ id: string }> }) {
           </div>
         </aside>
       </div>
-    </main>
+    </PageShell>
   );
 }
