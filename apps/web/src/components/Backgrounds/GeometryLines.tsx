@@ -3,13 +3,13 @@
 import { useId } from "react";
 
 export function GeometryLines() {
-  const id = useId();
+  const id = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const patternId1 = `geo-diag-1-${id}`;
   const patternId2 = `geo-diag-2-${id}`;
   const maskId = `geo-mask-${id}`;
 
   return (
-    <svg aria-hidden="true" className="pointer-events-none fixed inset-0 -z-[1] h-full w-full">
+    <svg aria-hidden="true" className="pointer-events-none absolute left-0 top-0 h-screen w-full">
       <defs>
         {/* Diagonal lines going top-left to bottom-right */}
         <pattern id={patternId1} width="160" height="160" patternUnits="userSpaceOnUse">
@@ -18,8 +18,8 @@ export function GeometryLines() {
             y1="0"
             x2="160"
             y2="160"
-            className="stroke-primary/[0.04]"
-            strokeWidth="0.5"
+            className="geo-dash stroke-primary/[0.22]"
+            strokeWidth="1"
           />
         </pattern>
 
@@ -30,8 +30,8 @@ export function GeometryLines() {
             y1="0"
             x2="0"
             y2="160"
-            className="stroke-accent/[0.04]"
-            strokeWidth="0.5"
+            className="geo-dash stroke-accent/[0.22]"
+            strokeWidth="1"
           />
         </pattern>
 
@@ -57,43 +57,43 @@ export function GeometryLines() {
         <polyline
           points="0,80 40,80 80,40 80,0"
           fill="none"
-          className="stroke-primary/[0.06]"
-          strokeWidth="0.5"
+          className="geo-dash stroke-primary/[0.26]"
+          strokeWidth="1"
         />
-        <circle cx="40" cy="80" r="2" className="fill-primary/[0.06]" />
-        <circle cx="80" cy="40" r="2" className="fill-primary/[0.06]" />
+        <circle cx="40" cy="80" r="2" className="fill-primary/[0.22]" />
+        <circle cx="80" cy="40" r="2" className="fill-primary/[0.22]" />
 
         {/* Top-right corner */}
         <polyline
           points="100%,80 calc(100%-40),80 calc(100%-80),40 calc(100%-80),0"
           fill="none"
-          className="stroke-accent/[0.06]"
-          strokeWidth="0.5"
+          className="geo-dash stroke-accent/[0.26]"
+          strokeWidth="1"
         />
 
         {/* Bottom-left corner */}
         <polyline
           points="0,calc(100%-80) 40,calc(100%-80) 80,calc(100%-40) 80,100%"
           fill="none"
-          className="stroke-accent/[0.06]"
-          strokeWidth="0.5"
+          className="geo-dash stroke-accent/[0.26]"
+          strokeWidth="1"
         />
 
         {/* Bottom-right corner */}
         <polyline
           points="100%,calc(100%-80) calc(100%-40),calc(100%-80) calc(100%-80),calc(100%-40) calc(100%-80),100%"
           fill="none"
-          className="stroke-primary/[0.06]"
-          strokeWidth="0.5"
+          className="geo-dash stroke-primary/[0.26]"
+          strokeWidth="1"
         />
 
         {/* Node circles at intersection points */}
-        <circle cx="160" cy="160" r="2" className="fill-primary/[0.04]" />
-        <circle cx="320" cy="320" r="2" className="fill-accent/[0.04]" />
-        <circle cx="480" cy="160" r="2" className="fill-accent/[0.04]" />
-        <circle cx="160" cy="480" r="2" className="fill-primary/[0.04]" />
-        <circle cx="640" cy="320" r="2" className="fill-primary/[0.04]" />
-        <circle cx="320" cy="640" r="2" className="fill-accent/[0.04]" />
+        <circle cx="160" cy="160" r="2" className="fill-primary/[0.18]" />
+        <circle cx="320" cy="320" r="2" className="fill-accent/[0.18]" />
+        <circle cx="480" cy="160" r="2" className="fill-accent/[0.18]" />
+        <circle cx="160" cy="480" r="2" className="fill-primary/[0.18]" />
+        <circle cx="640" cy="320" r="2" className="fill-primary/[0.18]" />
+        <circle cx="320" cy="640" r="2" className="fill-accent/[0.18]" />
       </g>
     </svg>
   );

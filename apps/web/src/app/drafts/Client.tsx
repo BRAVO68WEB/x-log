@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
 import { postsApi } from "@/lib/api";
+import { PageShell } from "@/components/layout/PageShell";
 import { useAuth } from "@/hooks/useAuth";
 import {
   Plus,
@@ -174,17 +175,10 @@ export default function DraftsClient() {
   const publishedCount = allPosts.filter((p) => !!p.published_at).length;
 
   return (
-    <main className="min-h-screen py-8 px-4">
-      <div className="max-w-3xl mx-auto">
-        <div className="flex items-center justify-between mb-6">
-          <div>
-            <h1 className="text-4xl font-normal tracking-[-0.03em] font-heading">
-              My Posts
-            </h1>
-            <p className="text-muted-foreground mt-1">
-              {draftCount} drafts · {scheduledCount} scheduled · {publishedCount} published
-            </p>
-          </div>
+    <main className="min-h-screen py-8">
+      <PageShell variant="list">
+        <div className="mb-6 flex items-center justify-between gap-3">
+          <h1 className="type-h1">My Posts</h1>
           <div className="flex gap-2">
             <Button type="button" variant="outline" onClick={() => setImportOpen(true)}>
               Import MD
@@ -196,6 +190,19 @@ export default function DraftsClient() {
             </Link>
           </div>
         </div>
+
+        <dl className="mb-6 grid grid-cols-3 gap-3">
+          {[
+            ["Drafts", draftCount],
+            ["Scheduled", scheduledCount],
+            ["Published", publishedCount],
+          ].map(([label, value]) => (
+            <div key={label} className="rounded-lg border border-border bg-card px-4 py-3">
+              <dt className="type-kicker">{label}</dt>
+              <dd className="mt-1 font-heading text-2xl font-normal tracking-[-0.03em]">{value}</dd>
+            </div>
+          ))}
+        </dl>
 
         {importOpen && (
           <div className="mb-6 rounded-lg border border-border bg-card p-4 space-y-3">
@@ -467,7 +474,7 @@ export default function DraftsClient() {
             )}
           </div>
         )}
-      </div>
+      </PageShell>
     </main>
   );
 }

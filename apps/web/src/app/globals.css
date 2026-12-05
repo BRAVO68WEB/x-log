@@ -37,6 +37,47 @@
   .theme-choice:not(.bg-primary\/10):hover {
     background-color: color-mix(in oklab, hsl(var(--foreground)) 8%, hsl(var(--card)));
   }
+
+  .type-display {
+    @apply font-heading text-5xl font-normal tracking-[-0.04em] leading-[1.05] text-foreground;
+  }
+
+  .type-h1 {
+    @apply font-heading text-4xl font-normal tracking-[-0.03em] leading-tight text-foreground;
+  }
+
+  .type-h2 {
+    @apply font-heading text-2xl font-normal tracking-[-0.02em] leading-tight text-foreground;
+  }
+
+  .type-kicker {
+    @apply text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground;
+  }
+
+  .type-body {
+    @apply text-base leading-relaxed text-foreground;
+  }
+
+  .type-meta {
+    @apply text-sm text-muted-foreground;
+  }
+
+  .type-mono {
+    @apply font-mono text-sm;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .geo-dash {
+    stroke-dasharray: 8 18;
+    animation: geo-dash 28s linear infinite;
+  }
+}
+
+@keyframes geo-dash {
+  to {
+    stroke-dashoffset: -260;
+  }
 }
 
 /* Prose styles for markdown content */
@@ -59,6 +100,7 @@
 .prose p {
   @apply mb-4 leading-relaxed text-foreground;
 }
+
 
 .prose ul {
   @apply mb-4 ml-6 text-foreground list-disc;

@@ -11,6 +11,7 @@ import { QueryProvider } from "@/components/QueryProvider";
 import { InstanceThemeProvider } from "@/components/InstanceThemeProvider";
 import { Suspense } from "react";
 import { PostHogProvider } from "@/components/PostHogProvider";
+import { DefaultField } from "@/components/Backgrounds/RouteFields";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -77,11 +78,14 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <QueryProvider>
               <Suspense fallback={null}>
                 <PostHogProvider>
-                  <Navbar />
-                  <div className="min-h-[calc(100dvh-3.5rem)] sm:min-h-[calc(100dvh-4rem)] min-w-0 overflow-x-clip">
-                    {children}
+                  <div className="relative z-0 flex min-h-dvh flex-col">
+                    <DefaultField />
+                    <Navbar />
+                    <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col overflow-x-clip">
+                      {children}
+                    </div>
+                    <Footer />
                   </div>
-                  <Footer />
                 </PostHogProvider>
               </Suspense>
             </QueryProvider>

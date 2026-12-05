@@ -50,6 +50,11 @@
   --shadow-2xl: none;
   --tracking-normal: 0em;
   --spacing: 0.25rem;
+  --duration-fast: 120ms;
+  --duration-base: 200ms;
+  --duration-enter: 400ms;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --stagger: 60ms;
 }
 
 .dark {

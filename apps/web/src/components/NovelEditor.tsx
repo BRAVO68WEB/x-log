@@ -32,9 +32,9 @@ import {
   ImageIcon,
   List,
   ListOrdered,
+  Share2,
   Text,
   TextQuote,
-  Share2,
   Video,
   Table as TableIcon,
 } from "lucide-react";
@@ -298,6 +298,7 @@ interface EditorProps {
     summary?: string
   ) => void;
   saving?: boolean;
+  statusLabel?: string;
   publishLabel?: string;
   showAIToolbar?: boolean;
   sidebar?: React.ReactNode;
@@ -436,6 +437,7 @@ export default function Editor({
   onSave,
   onPublish,
   saving = false,
+  statusLabel,
   publishLabel = "Publish",
   showAIToolbar = true,
   sidebar,
@@ -780,8 +782,9 @@ export default function Editor({
             </div>
           )}
               <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-3 px-3 sm:px-4 py-3 border-t border-border bg-accent/50">
-                <div className="text-xs sm:text-sm text-muted-foreground text-center sm:text-left">
-                  {editor?.storage.characterCount.characters() || 0} characters
+                <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-center text-xs text-muted-foreground sm:justify-start sm:text-left sm:text-sm">
+                  <span>{editor?.storage.characterCount.characters() || 0} characters</span>
+                  {statusLabel ? <span className="text-foreground">{statusLabel}</span> : null}
                 </div>
                 <div className="flex flex-col-reverse sm:flex-row gap-2 sm:gap-3 w-full sm:w-auto">
                   <Button

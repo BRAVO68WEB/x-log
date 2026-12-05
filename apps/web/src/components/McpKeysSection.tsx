@@ -54,11 +54,10 @@ export function McpKeysSection() {
     <Card>
       <CardContent className="p-6 space-y-4">
         <div>
-          <h2 className="text-xl font-semibold font-heading">MCP API keys</h2>
+          <h2 className="text-xl font-normal font-heading">API keys</h2>
           <p className="text-sm text-muted-foreground mt-1">
-            Personal keys for Cursor/Claude MCP. Tools run as{" "}
-            <strong>you</strong> only. Instance{" "}
-            <code className="text-xs">MCP_API_KEY</code> still acts as the primary author.
+            Personal keys for MCP clients. Tools run as <strong>you</strong> only. An instance key
+            still acts as the primary author.
           </p>
         </div>
 

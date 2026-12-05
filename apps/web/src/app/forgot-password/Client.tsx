@@ -13,6 +13,7 @@ import {
   BentoCardContent,
 } from "@/components/ui/bento-grid";
 import { useMutation } from "react-query";
+import { TechSign } from "@/components/motion/Signage";
 
 export default function ForgotPasswordClient() {
   const [email, setEmail] = useState("");
@@ -52,9 +53,7 @@ export default function ForgotPasswordClient() {
         <BentoGrid columns={3}>
           <BentoCard size="2x2" index={0} className="hidden md:flex">
             <div className="flex min-h-[300px] flex-col justify-end gap-3 p-8">
-              <h2 className="text-5xl font-normal tracking-[-0.04em] font-heading">
-                x-log
-              </h2>
+              <TechSign text="x-log" className="h-56 w-full" />
               <p className="max-w-sm text-sm leading-relaxed text-muted-foreground">
                 A federated writing space built on ActivityPub.
               </p>
