@@ -16,7 +16,7 @@
     "format": "prettier --write \"**/*.{ts,tsx,md,js,jsx}\"",
     "validate:themes": "bun run scripts/validate-themes.ts",
     "type-check": "turbo run type-check",
-    "test": "bun run --cwd packages/ap test && bun run --cwd packages/config test && bun run --cwd packages/db test && bun run --cwd packages/libs test && bun run --cwd apps/worker test && bun run --cwd apps/api test && bun run --cwd apps/web test",
+    "test": "bun run --cwd packages/ap test && bun run --cwd packages/config test && bun run --cwd packages/db test && bun run --cwd packages/libs test && bun run --cwd apps/worker test && bun run --cwd apps/api test && bun run --cwd apps/web test && bun test scripts/compose-contract.test.ts",
     "test:smoke": "bash ./scripts/smoke-api.sh",
     "test:e2e-auth": "bash ./scripts/smoke-e2e-auth.sh",
     "test:integration": "bun run --cwd apps/api test src/app.integration.test.ts",

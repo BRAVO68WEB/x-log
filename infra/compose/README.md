@@ -1,63 +1,55 @@
-# Docker Compose Configurations
+# Docker Compose
 
-This directory contains Docker Compose configurations for x-log.
+Production and dev compose files. Secret rotation and the rollout order are in [docs/ops/HARDENING.md](../../docs/ops/HARDENING.md). Do not deploy the production file until that rotation is done.
 
 ## Files
 
-- `docker-compose.yml` - Production-like setup (no hot-reload)
-- `docker-compose.dev.yml` - Development setup with watch mode and hot-reload
-- `.env.example` - Environment variables template (copy to `.env`)
+| File | Role |
+| --- | --- |
+| `docker-compose.yml` | Split web, api, and worker images. Postgres and Redis are not published. |
+| `docker-compose.dev.yml` | Bind-mounted Bun watch. Every published port is on `127.0.0.1`. |
+| `.env.example` | Copy to `.env` (gitignored). Holds `POSTGRES_PASSWORD`, `REDIS_PASSWORD`, and the other `${VAR:?}` values. |
+| `env/api.env.example` | Optional API secrets (SMTP, S3, MCP, OpenAI). Copy to `env/api.env`. |
+| `env/worker.env.example` | Optional worker telemetry. Copy to `env/worker.env`. |
 
-## Development Mode
+Passwords must be hex (`openssl rand -hex 24`). The web service does not load either env file.
 
-The `docker-compose.dev.yml` file is optimized for local development with:
-
-- **Hot-reload**: Code changes are automatically reflected without restarting containers
-- **Watch mode**: Uses Bun's `--watch` flag for automatic reloading
-- **Volume mounts**: Source code is mounted for live editing
-- **Docker Compose watch**: Uses Docker Compose v2.22+ watch feature for file syncing
-
-### Prerequisites
-
-- Docker Compose v2.22+ (for watch feature)
-- Or use the basic dev mode without watch feature
-
-### Usage
-
-1. Copy environment file:
+## Production
 
 ```bash
 cp .env.example .env
-# Edit .env with your settings
+chmod 600 .env
+# fill .env. See docs/ops/HARDENING.md. Rotate production secrets first.
+docker compose --env-file .env build
+docker compose --env-file .env up -d
 ```
 
-2. Start development environment:
+From the repo root, `make build` and `make up` call the same file.
+
+Published on this host only:
+
+- Web: `127.0.0.1:3000`
+- API: `127.0.0.1:8080`
+
+Postgres and Redis have no host ports. The web container is not on the database network.
+
+## Development
 
 ```bash
-# Basic dev mode (Bun watch)
-docker-compose -f docker-compose.dev.yml up
-
-# With Docker Compose watch (recommended)
-docker-compose -f docker-compose.dev.yml watch
+cp .env.example .env
+# set POSTGRES_PASSWORD and REDIS_PASSWORD
+docker compose -f docker-compose.dev.yml --env-file .env up
 ```
 
-3. Access services:
+`make dev` from the repo root does the same.
 
-- API: http://localhost:8080
-- Web: http://localhost:3000
-- Database: localhost:5432
-- Redis: localhost:6379
+- API: http://127.0.0.1:8080
+- Web: http://127.0.0.1:3000
+- Postgres: `127.0.0.1:5432`
+- Redis: `127.0.0.1:6379` (authenticated)
 
-### Features
+Do not start this file while another Redis is already bound to `127.0.0.1:6379`.
 
-- **API**: Automatically restarts on file changes using Bun's watch mode
-- **Web**: Next.js dev server with hot-reload
-- **Worker**: Automatically restarts on file changes using Bun's watch mode
-- **Database & Redis**: Persistent volumes for data
+The web container runs `next dev` on port 3000. It does not receive `DATABASE_URL`, `SESSION_SECRET`, or the compose env file.
 
-### Notes
-
-- `node_modules` are excluded from volume mounts for better performance
-- Changes to `package.json` files trigger rebuilds
-- Source code changes trigger automatic reloads
-- Use `docker-compose -f docker-compose.dev.yml down` to stop services
+`make dev-watch` uses Compose watch (Compose v2.22+). `make dev-stop` stops the dev file.

@@ -1,11 +1,25 @@
-node_modules
-.next
-dist
-build
-.turbo
-.env
-.env.local
-*.log
+# Unqualified names match only the context root. Nested copies (apps/web/.next,
+# apps/*/node_modules, apps/web/.env.local) need a ** prefix.
+**/node_modules
+**/.next
+**/dist
+**/build
+**/.turbo
+**/.env
+**/.env.*
+!**/.env.example
+**/*.log
 .git
 .gitignore
 deploy
+**/uploads
+**/coverage
+**/*.tsbuildinfo
+**/*.seed
+**/.seed-credentials.local
+infra/compose/.env
+infra/compose/env/*.env
+# Keep the workspace manifest so a filtered install can resolve the lockfile,
+# but do not send the Expo app into a server build context.
+apps/mobile/**
+!apps/mobile/package.json

@@ -7,7 +7,7 @@ import { beforeAll, describe, expect, test } from "bun:test";
 
 function ensureEnv() {
   process.env.NODE_ENV ??= "test";
-  process.env.DATABASE_URL ??= "postgres://xlog:xlogpass@localhost:5432/xlog";
+  process.env.DATABASE_URL ??= "postgres://xlog:unused@127.0.0.1:1/xlog";
   process.env.REDIS_URL ??= "redis://localhost:6379";
   process.env.INSTANCE_DOMAIN ??= "localhost";
   process.env.SESSION_SECRET ??= "test-session-secret-at-least-32-characters-long";

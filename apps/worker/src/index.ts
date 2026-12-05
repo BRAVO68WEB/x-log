@@ -23,6 +23,7 @@ import {
   workerErrorDelayMs,
 } from "./delivery";
 import { renderMarkdownSync } from "@xlog/markdown";
+import { startWorkerHealthServer } from "./health";
 import { startOtelIfEnabled, withSpan } from "./otel";
 import { captureServerEvent } from "./posthog";
 
@@ -572,6 +573,9 @@ async function processScheduledPosts() {
     await new Promise((r) => setTimeout(r, 30_000));
   }
 }
+
+// Container images set WORKER_HEALTH_PORT. Local dev leaves it unset.
+startWorkerHealthServer();
 
 // Start workers
 processDeliveryJobs();

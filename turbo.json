@@ -1,42 +1,31 @@
 {
   "$schema": "https://turbo.build/schema.json",
-  "globalDependencies": [
-    "**/.env.*local"
-  ],
+  "globalDependencies": ["**/.env.*local"],
   "tasks": {
     "build": {
-      "dependsOn": [
-        "^build"
-      ],
-      "outputs": [
-        ".next/**",
-        "dist/**",
-        "build/**"
-      ]
+      "dependsOn": ["^build"],
+      "outputs": [".next/**", "dist/**", "build/**"]
     },
     "dev": {
       "cache": false,
-      "persistent": true
+      "persistent": true,
+      "envMode": "loose"
     },
     "lint": {
-      "dependsOn": [
-        "^lint"
-      ]
+      "dependsOn": ["^lint"]
     },
     "type-check": {
-      "dependsOn": [
-        "^type-check"
-      ]
+      "dependsOn": ["^type-check"]
     },
     "migrate": {
       "cache": false,
-      "dependsOn": [
-        "^migrate"
-      ],
-      "passThroughEnv": [
-        "DATABASE_URL"
-      ]
+      "dependsOn": ["^migrate"],
+      "passThroughEnv": ["DATABASE_URL"]
     },
-    "start": {}
+    "start": {
+      "cache": false,
+      "persistent": true,
+      "envMode": "loose"
+    }
   }
 }

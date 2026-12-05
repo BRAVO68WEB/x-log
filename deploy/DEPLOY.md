@@ -53,56 +53,65 @@ Best for: Quick setup, managed infrastructure, automatic HTTPS.
 
 Best for: Full control, single-server deployment, existing infrastructure.
 
+Do this only after the secret rotation in [docs/ops/HARDENING.md](../docs/ops/HARDENING.md). The compose file refuses to start when `POSTGRES_PASSWORD`, `REDIS_PASSWORD`, `SESSION_SECRET`, `DATA_ENCRYPTION_KEY`, or the OIDC login variables are empty. Postgres and Redis are not published. Web and API bind to `127.0.0.1`.
+
 ```bash
-# Clone the repo
 git clone https://github.com/BRAVO68WEB/x-log.git
 cd x-log
 
-# Set up environment
-cp deploy/.env.production.example .env
-# Edit .env with your values
+cp infra/compose/.env.example infra/compose/.env
+chmod 600 infra/compose/.env
+# Fill infra/compose/.env. Passwords: openssl rand -hex 24
+# Optional SMTP / S3 / MCP keys: infra/compose/env/api.env (see the example)
 
-# Start with Docker Compose
 cd infra/compose
-docker compose up -d
-
-# Run migrations
-docker compose exec api bun run migrate
+docker compose --env-file .env build
+docker compose --env-file .env up -d
 ```
 
-**Services exposed:**
-- Web: port 3000 (public)
-- API: port 8080 (internal only)
-- PostgreSQL: port 5432 (internal only)
-- Redis: port 6379 (internal only)
+The API applies migrations on startup. There is no separate migrate step.
+
+**Bound on the host:**
+- Web: `127.0.0.1:3000` (put Nginx or Caddy in front of this)
+- API: `127.0.0.1:8080` (the web app proxies `/api`; you do not have to publish this further)
+
+**Not published:**
+- PostgreSQL
+- Redis
+
+The web container does not receive the database URL, session secret, SMTP URL, or object-store keys. It is not attached to the database network.
 
 **Production tips:**
-- Use a reverse proxy (Nginx/Caddy) in front of port 3000
-- Set `INSTANCE_DOMAIN` to your actual domain
-- Configure SSL/TLS at the proxy level
-- Set `SESSION_SECRET` to a strong random value
+- Set `INSTANCE_DOMAIN` to the public hostname and `NEXT_PUBLIC_API_URL` to the public origin (`https://your.domain`)
+- Terminate TLS at the proxy
+- Generate `SESSION_SECRET` and `DATA_ENCRYPTION_KEY` with `openssl rand -base64 32`
 
 ---
 
-### Option 3: Docker (Single Container)
+### Option 3: Docker (single container)
+
+The root `Dockerfile` still builds one image that runs the API (port 8080), Next (port 3000), and the worker. It is a non-root multi-stage image with a healthcheck on `/health`. Prefer Option 2. This container needs every secret in one environment, including the database URL.
 
 ```bash
-# Build
 docker build -t xlog .
 
-# Run (requires external PostgreSQL and Redis)
+# Requires external PostgreSQL and Redis. The image runs as user bun and
+# healthchecks http://127.0.0.1:8080/health. Bind the host ports to loopback.
 docker run -d \
-  -p 3000:3000 \
-  -p 8080:8080 \
+  -p 127.0.0.1:3000:3000 \
+  -p 127.0.0.1:8080:8080 \
   -e DATABASE_URL="postgres://..." \
   -e SESSION_SECRET="..." \
+  -e DATA_ENCRYPTION_KEY="..." \
   -e INSTANCE_DOMAIN="myblog.com" \
   -e OIDC_CLIENT_ID="..." \
   -e OIDC_CLIENT_SECRET="..." \
   -e OIDC_REDIRECT_URI="..." \
   -e OIDC_DISCOVERY_URL="..." \
-  ghcr.io/bravo68web/x-log:latest
+  xlog
 ```
+
+`ghcr.io/bravo68web/x-log` is whatever the main branch last published. Do not pull or deploy a new tag until [docs/ops/HARDENING.md](../docs/ops/HARDENING.md) rotation is done. Local uploads need a writable `uploads` directory; use `MEDIA_DRIVER=s3` when the root filesystem is locked down. The split compose file is the place those locks are already set.
 
 ---
 
@@ -286,10 +295,11 @@ Automatic deployments on push to `main`.
 ### Docker Compose
 ```bash
 cd infra/compose
-docker compose pull
-docker compose up -d
-docker compose exec api bun run migrate
+docker compose --env-file .env build
+docker compose --env-file .env up -d
 ```
+
+The API migrates on startup. Pulling `ghcr.io/bravo68web/x-log` is the combined image, not the split compose file. See [docs/ops/HARDENING.md](../docs/ops/HARDENING.md).
 
 ### Railway
 Automatic deployments on push to `main`. Migrations run on startup.
