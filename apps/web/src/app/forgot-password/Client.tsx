@@ -12,6 +12,8 @@ import {
   BentoCardHeader,
   BentoCardContent,
 } from "@/components/ui/bento-grid";
+import { AuthBrandPanel } from "@/components/brand/AuthBrandPanel";
+import { PageShell } from "@/components/layout/PageShell";
 import { useMutation } from "react-query";
 
 export default function ForgotPasswordClient() {
@@ -47,19 +49,10 @@ export default function ForgotPasswordClient() {
   };
 
   return (
-    <main className="min-h-screen flex items-center justify-center py-12 px-4">
-      <div className="w-full max-w-4xl">
+    <PageShell variant="form" className="flex min-h-screen flex-col justify-center py-12">
+      <div className="w-full">
         <BentoGrid columns={3}>
-          <BentoCard size="2x2" index={0} className="hidden md:flex">
-            <div className="flex min-h-[300px] flex-col justify-end gap-3 p-8">
-              <h2 className="text-5xl font-normal tracking-[-0.04em] font-heading">
-                x-log
-              </h2>
-              <p className="max-w-sm text-sm leading-relaxed text-muted-foreground">
-                A federated writing space built on ActivityPub.
-              </p>
-            </div>
-          </BentoCard>
+          <AuthBrandPanel />
 
           <BentoCard size="1x2" index={1}>
             <BentoCardHeader>
@@ -137,6 +130,6 @@ export default function ForgotPasswordClient() {
           </BentoCard>
         </BentoGrid>
       </div>
-    </main>
+    </PageShell>
   );
 }
