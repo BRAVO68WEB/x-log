@@ -283,7 +283,11 @@ interface EditorProps {
   initialSummary?: string;
   initialHashtags?: string[];
   initialBannerUrl?: string;
-  onSave?: (content: JSONContent | string, markdown: string, bannerUrl?: string) => void;
+  onSave?: (
+    content: JSONContent | string,
+    markdown: string,
+    meta?: { bannerUrl?: string; title?: string; summary?: string; hashtags?: string[] }
+  ) => void;
   onPublish?: (
     content: JSONContent | string,
     markdown: string,
@@ -535,8 +539,13 @@ export default function Editor({
     if (!editor || !onSave) return;
     const json = editor.getJSON();
     const markdown = editorMarkdown(editor);
-    onSave(json, markdown, bannerUrl || undefined);
-  }, [editor, onSave, bannerUrl]);
+    onSave(json, markdown, {
+      bannerUrl: bannerUrl || undefined,
+      title: title || "Untitled",
+      summary: summary || undefined,
+      hashtags,
+    });
+  }, [editor, onSave, bannerUrl, title, summary, hashtags]);
 
   const handlePublish = useCallback(() => {
     if (!editor || !onPublish) return;

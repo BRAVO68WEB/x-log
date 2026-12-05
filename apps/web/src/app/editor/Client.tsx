@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import NovelEditor from "@/components/NovelEditor";
 import PostMetaPanel from "@/components/PostMetaPanel";
@@ -32,6 +32,8 @@ export default function EditorClient({
   const router = useRouter();
   const [saving, setSaving] = useState(false);
   const [postId, setPostId] = useState<string | null>(initialPostId || null);
+  const postIdRef = useRef<string | null>(initialPostId || null);
+  const saveChain = useRef<Promise<unknown>>(Promise.resolve());
   const [editorKey, setEditorKey] = useState(0);
   const [content, setContent] = useState(initialContent);
   const [title, setTitle] = useState(initialTitle);
@@ -108,37 +110,49 @@ export default function EditorClient({
   const handleSave = async (
     content: JSONContent | string,
     markdown: string,
-    bannerUrl?: string
+    meta?: { bannerUrl?: string; title?: string; summary?: string; hashtags?: string[] }
   ) => {
-    try {
-      setSaving(true);
-      if (postId) {
-        await updateMutation.mutateAsync({
-          id: postId,
-          payload: {
+    const run = saveChain.current.catch(() => undefined).then(async () => {
+      try {
+        setSaving(true);
+        const title = meta?.title?.trim() || "Untitled";
+        const hashtags = meta?.hashtags ?? [];
+        const id = postIdRef.current;
+        if (id) {
+          await updateMutation.mutateAsync({
+            id,
+            payload: {
+              title,
+              content_markdown: markdown,
+              content_blocks: content,
+              banner_url: meta?.bannerUrl,
+              hashtags,
+              summary: meta?.summary,
+            },
+          });
+        } else {
+          const post = await createMutation.mutateAsync({
+            title,
             content_markdown: markdown,
             content_blocks: content,
-            banner_url: bannerUrl,
-          },
-        });
-      } else {
-        const post = await createMutation.mutateAsync({
-          title: "Untitled",
-          content_markdown: markdown,
-          content_blocks: content,
-          banner_url: bannerUrl,
-          hashtags: [],
-          visibility: "private",
-        });
-        setPostId(post.id);
+            banner_url: meta?.bannerUrl,
+            hashtags,
+            visibility: "private",
+            summary: meta?.summary,
+          });
+          postIdRef.current = post.id;
+          setPostId(post.id);
+        }
+        toast.success("Draft saved!");
+      } catch (error) {
+        console.error("Failed to save draft:", error);
+        toast.error(`Failed to save: ${error instanceof Error ? error.message : "Unknown error"}`);
+      } finally {
+        setSaving(false);
       }
-      toast.success("Draft saved!");
-    } catch (error) {
-      console.error("Failed to save draft:", error);
-      toast.error(`Failed to save: ${error instanceof Error ? error.message : "Unknown error"}`);
-    } finally {
-      setSaving(false);
-    }
+    });
+    saveChain.current = run.catch(() => undefined);
+    await run;
   };
 
   const handlePublish = async (
@@ -152,7 +166,8 @@ export default function EditorClient({
     try {
       setSaving(true);
 
-      let id = postId;
+      await saveChain.current.catch(() => undefined);
+      let id = postIdRef.current;
 
       if (!id) {
         const post = await createMutation.mutateAsync({
@@ -165,6 +180,7 @@ export default function EditorClient({
           summary,
         });
         id = post.id;
+        postIdRef.current = id;
         setPostId(id);
       } else {
         await updateMutation.mutateAsync({
