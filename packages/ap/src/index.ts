@@ -353,11 +353,49 @@ export function createActorObjectSync(
   return actor;
 }
 
+export type ApVisibility = "public" | "unlisted" | "private";
+
 export interface ArticleOptions {
   updated?: Date;
-  visibility?: "public" | "unlisted" | "private";
+  visibility?: ApVisibility;
   followersUrl?: string;
   sensitive?: boolean;
+}
+
+/**
+ * How a post may leave the instance.
+ * `private` is followers-only in the schema (there is no separate followers value):
+ * it is not in the public outbox, not returned to anonymous ActivityPub clients,
+ * and not fanned out. `unlisted` is fetchable by id but absent from the outbox.
+ */
+export function activityPubDistribution(visibility: string | null | undefined): {
+  visibility: ApVisibility;
+  inPublicOutbox: boolean;
+  anonymousObject: boolean;
+  deliver: boolean;
+} {
+  if (visibility === "unlisted") {
+    return {
+      visibility: "unlisted",
+      inPublicOutbox: false,
+      anonymousObject: true,
+      deliver: true,
+    };
+  }
+  if (visibility === "private" || visibility === "followers") {
+    return {
+      visibility: "private",
+      inPublicOutbox: false,
+      anonymousObject: false,
+      deliver: false,
+    };
+  }
+  return {
+    visibility: "public",
+    inPublicOutbox: true,
+    anonymousObject: true,
+    deliver: true,
+  };
 }
 
 export async function createArticleObject(
@@ -375,7 +413,7 @@ export async function createArticleObject(
   const articleId = await getPostUrl(postId);
   const domain = settings.instance_domain;
 
-  const { to, cc } = computeAddressing(options?.visibility, options?.followersUrl);
+  const { to, cc } = addressingForVisibility(options?.visibility, options?.followersUrl);
 
   return {
     "@context": ["https://www.w3.org/ns/activitystreams"],
@@ -414,7 +452,7 @@ export function createArticleObjectSync(
 ): ActivityPubArticle {
   const articleId = getPostUrlSync(postId, domain);
 
-  const { to, cc } = computeAddressing(options?.visibility, options?.followersUrl);
+  const { to, cc } = addressingForVisibility(options?.visibility, options?.followersUrl);
 
   return {
     "@context": ["https://www.w3.org/ns/activitystreams"],
@@ -439,8 +477,9 @@ export function createArticleObjectSync(
   };
 }
 
-function computeAddressing(
-  visibility?: "public" | "unlisted" | "private",
+/** Public, unlisted, and followers-only (`private`) audience. Never defaults private to Public. */
+export function addressingForVisibility(
+  visibility?: ApVisibility,
   followersUrl?: string
 ): { to: string[]; cc: string[] } {
   const publicAddress = "https://www.w3.org/ns/activitystreams#Public";
@@ -497,9 +536,10 @@ export function createDeleteActivity(
   activityId: string,
   actorId: string,
   objectId: string,
-  followersUrl?: string
+  followersUrl?: string,
+  visibility?: ApVisibility
 ): ActivityPubDelete {
-  const { to, cc } = computeAddressing("public", followersUrl);
+  const { to, cc } = addressingForVisibility(visibility ?? "public", followersUrl);
   return {
     "@context": ["https://www.w3.org/ns/activitystreams"],
     id: activityId,
