@@ -17,6 +17,15 @@ import { useQuery } from "react-query";
 import Image from "next/image";
 import { FaGithub, FaGlobe, FaLinkedin, FaReddit, FaTwitter, FaYoutube } from "react-icons/fa";
 import { AnalyticsBeacon } from "@/components/AnalyticsBeacon";
+import { PageShell } from "@/components/layout/PageShell";
+import { ProfileAscii } from "@/components/Backgrounds/ProfileAscii";
+import { LandingField } from "@/components/Backgrounds/LandingField";
+import { Switch } from "@/components/ui/switch";
+import { useAuth } from "@/hooks/useAuth";
+import { useInstanceSummary } from "@/hooks/useInstanceSummary";
+import { canManageFollowerDelivery } from "@/lib/delivery-control";
+import { profileIsInstanceLanding } from "@/lib/landing-field";
+import { withCsrf } from "@/lib/csrf";
 
 function actorUrlToHandle(data: {
   remote_actor: string;
@@ -50,6 +59,11 @@ function actorUrlToHandle(data: {
 
 export default function UserProfileClient(props: { params: Promise<{ username: string }> }) {
   const params = use(props.params);
+  const { user } = useAuth();
+  const instance = useInstanceSummary();
+  const canManage = canManageFollowerDelivery(user, params.username);
+  const landingKnown = instance.isSuccess || instance.isError;
+  const isLanding = profileIsInstanceLanding(instance.data, params.username);
   interface Profile {
     social_youtube: string | undefined;
     social_linkedin: string | undefined;
@@ -70,13 +84,17 @@ export default function UserProfileClient(props: { params: Promise<{ username: s
   const [loading, setLoading] = useState(true);
   const [followers, setFollowers] = useState<
     Array<{
+      id: string;
       remote_actor: string;
       approved: boolean;
+      delivery_paused: boolean;
       created_at: string;
       remote_domain: string | null;
       remote_username: string | null;
     }>
   >([]);
+  const [pausingId, setPausingId] = useState<string | null>(null);
+  const [deliveryError, setDeliveryError] = useState<string | null>(null);
   const [following, setFollowing] = useState<
     Array<{
       remote_actor: string;
@@ -108,9 +126,11 @@ export default function UserProfileClient(props: { params: Promise<{ username: s
 
   const followersQuery = useQuery<{
     items: {
+      id: string;
       remote_actor: string;
       inbox_url: string;
       approved: boolean;
+      delivery_paused: boolean;
       created_at: string;
       remote_domain: string | null;
       remote_username: string | null;
@@ -131,8 +151,10 @@ export default function UserProfileClient(props: { params: Promise<{ username: s
       onSuccess: (data) =>
         setFollowers(
           data.items.map((i) => ({
+            id: i.id,
             remote_actor: i.remote_actor,
             approved: i.approved,
+            delivery_paused: i.delivery_paused,
             created_at: i.created_at,
             remote_domain: i.remote_domain,
             remote_username: i.remote_username,
@@ -177,6 +199,35 @@ export default function UserProfileClient(props: { params: Promise<{ username: s
     }
   );
 
+  const updateDelivery = async (id: string, delivery_paused: boolean) => {
+    const previous = followers;
+    setDeliveryError(null);
+    setPausingId(id);
+    setFollowers((rows) =>
+      rows.map((row) => (row.id === id ? { ...row, delivery_paused } : row))
+    );
+    try {
+      const res = await fetch(
+        `/api/profiles/${params.username}/followers/${id}`,
+        withCsrf({
+          method: "PATCH",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ delivery_paused }),
+        })
+      );
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({ error: "Could not update delivery" }));
+        throw new Error(err.error || `HTTP ${res.status}`);
+      }
+    } catch (error) {
+      setFollowers(previous);
+      setDeliveryError(error instanceof Error ? error.message : "Could not update delivery");
+    } finally {
+      setPausingId(null);
+    }
+  };
+
   const handleCopyHandle = () => {
     if (!profile?.instance_domain) return;
     const handle = `@${params.username}@${profile.instance_domain}`;
@@ -188,30 +239,24 @@ export default function UserProfileClient(props: { params: Promise<{ username: s
 
   if (loading || query.isLoading) {
     return (
-      <main className="min-h-screen py-8 px-4">
-        <div className="max-w-4xl mx-auto flex justify-center items-center min-h-[400px]">
-          <LoadingSpinner size="lg" />
-        </div>
-      </main>
+      <PageShell variant="profile" className="flex min-h-[400px] items-center justify-center">
+        <LoadingSpinner size="lg" />
+      </PageShell>
     );
   }
 
   if (!profile) {
     return (
-      <main className="min-h-screen py-8 px-4">
-        <BentoGrid columns={3}>
+      <PageShell variant="profile">
+        <BentoGrid columns={3} progressive>
           <BentoCard size="full" index={0}>
             <BentoCardContent className="p-8 text-center">
-              <h1 className="text-4xl font-normal tracking-[-0.03em] mb-4 font-heading">
-                Profile not found
-              </h1>
-              <p className="text-muted-foreground">
-                The user you&apos;re looking for doesn&apos;t exist.
-              </p>
+              <h1 className="type-h1 mb-4">Profile not found</h1>
+              <p className="type-meta">The user you&apos;re looking for doesn&apos;t exist.</p>
             </BentoCardContent>
           </BentoCard>
         </BentoGrid>
-      </main>
+      </PageShell>
     );
   }
 
@@ -225,13 +270,14 @@ export default function UserProfileClient(props: { params: Promise<{ username: s
   ].filter((link) => link.url);
 
   return (
-    <main className="min-h-screen py-8 px-4">
+    <>
+      {isLanding ? <LandingField /> : null}
+      <PageShell variant="profile" className="relative z-10">
       <AnalyticsBeacon path={`/u/${params.username}`} />
-      <div className="max-w-4xl mx-auto">
-        <BentoGrid columns={3}>
+        <BentoGrid columns={3} progressive>
           {/* Banner + Avatar + Bio */}
           <BentoCard size="full" index={0}>
-            <div className="relative w-full h-56 sm:h-64">
+            <div className="relative h-56 w-full sm:h-64">
               {profile.banner_url ? (
                 <Image
                   src={profile.banner_url}
@@ -244,6 +290,7 @@ export default function UserProfileClient(props: { params: Promise<{ username: s
               ) : (
                 <div className="absolute inset-0 bg-accent" />
               )}
+              {landingKnown && !isLanding ? <ProfileAscii /> : null}
               {profile.avatar_url && (
                 <div className="absolute left-6 -bottom-12">
                   <Avatar className="h-[120px] w-[120px] border-4 border-card">
@@ -261,10 +308,10 @@ export default function UserProfileClient(props: { params: Promise<{ username: s
             <div className="px-6 pt-16 pb-6">
               <div className="flex items-start justify-between gap-4">
                 <div className="flex-1">
-                  <h1 className="text-3xl font-normal tracking-[-0.02em] font-heading">
+                  <h1 className="type-h1">
                     {profile.full_name || params.username}
                   </h1>
-                  <p className="mt-1 text-primary font-mono text-sm">
+                  <p className="type-mono mt-1 text-primary">
                     @{params.username}
                     {profile.instance_domain && `@${profile.instance_domain}`}
                   </p>
@@ -285,7 +332,7 @@ export default function UserProfileClient(props: { params: Promise<{ username: s
           {socialLinks.length > 0 && (
             <BentoCard size="2x1" index={1} accent>
               <BentoCardHeader>
-                <h2 className="text-lg font-semibold font-heading">Links</h2>
+                <h2 className="type-kicker">Links</h2>
               </BentoCardHeader>
               <BentoCardContent>
                 <div className="flex flex-wrap gap-2">
@@ -309,7 +356,7 @@ export default function UserProfileClient(props: { params: Promise<{ username: s
           {profile.instance_domain && (
             <BentoCard size="1x1" index={2} accent>
               <BentoCardHeader>
-                <h2 className="text-lg font-semibold font-heading">Fediverse</h2>
+                <h2 className="type-kicker">Fediverse</h2>
               </BentoCardHeader>
               <BentoCardContent>
                 <p className="text-sm text-muted-foreground font-mono mb-3">
@@ -353,15 +400,9 @@ export default function UserProfileClient(props: { params: Promise<{ username: s
             </BentoCard>
           )}
 
-          {/* Posts section heading */}
-          <BentoCard size="full" index={3} className="bg-transparent border-none shadow-none">
-            <BentoCardContent className="px-0 py-2">
-              <h2 className="text-2xl font-normal tracking-[-0.02em] font-heading">Posts</h2>
-            </BentoCardContent>
-          </BentoCard>
         </BentoGrid>
 
-        {/* Posts list - uses its own grid internally */}
+        <h2 className="type-h2 mb-4 mt-8">Posts</h2>
         <div className="mb-8">
           <PostList author={params.username} />
         </div>
@@ -370,7 +411,7 @@ export default function UserProfileClient(props: { params: Promise<{ username: s
         <BentoGrid columns={2}>
           <BentoCard size="1x1" index={0} accent>
             <CardHeader>
-              <CardTitle className="text-xl font-heading">Followers</CardTitle>
+              <CardTitle className="type-kicker">Followers</CardTitle>
             </CardHeader>
             <CardContent>
               {followersQuery.isLoading ? (
@@ -381,25 +422,42 @@ export default function UserProfileClient(props: { params: Promise<{ username: s
                 <p className="text-muted-foreground">No followers yet</p>
               ) : (
                 <ul className="space-y-2">
-                  {followers.map((f) => (
+                  {deliveryError ? <li className="text-sm text-destructive">{deliveryError}</li> : null}
+                  {followers.map((f) => {
+                    const actor = actorUrlToHandle(f);
+                    return (
                     <li
-                      key={f.remote_actor}
-                      className="flex items-center justify-between rounded-md border px-3 py-2"
+                      key={f.id}
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-md border px-3 py-2"
                     >
                       <a
-                        href={actorUrlToHandle(f).url}
+                        href={actor.url}
                         target="_blank"
                         rel="noreferrer"
                         title={f.remote_actor}
-                        className="text-primary hover:underline truncate"
+                        className="min-w-0 truncate text-primary hover:underline"
                       >
-                        {actorUrlToHandle(f).handle}
+                        {actor.handle}
                       </a>
-                      <Badge variant={f.approved ? "default" : "secondary"}>
-                        {f.approved ? "approved" : "pending"}
-                      </Badge>
+                      <div className="flex items-center gap-3">
+                        <Badge variant={f.approved ? "default" : "secondary"}>
+                          {f.approved ? "approved" : "pending"}
+                        </Badge>
+                        {canManage ? (
+                          <label className="flex items-center gap-2 type-meta">
+                            Stop retrying
+                            <Switch
+                              checked={f.delivery_paused}
+                              disabled={pausingId === f.id}
+                              aria-label={`Stop retrying deliveries to ${actor.handle}`}
+                              onCheckedChange={(checked) => void updateDelivery(f.id, checked)}
+                            />
+                          </label>
+                        ) : null}
+                      </div>
                     </li>
-                  ))}
+                    );
+                  })}
                 </ul>
               )}
             </CardContent>
@@ -407,7 +465,7 @@ export default function UserProfileClient(props: { params: Promise<{ username: s
 
           <BentoCard size="1x1" index={1} accent>
             <CardHeader>
-              <CardTitle className="text-xl font-heading">Following</CardTitle>
+              <CardTitle className="type-kicker">Following</CardTitle>
             </CardHeader>
             <CardContent>
               {followingQuery.isLoading ? (
@@ -442,7 +500,7 @@ export default function UserProfileClient(props: { params: Promise<{ username: s
             </CardContent>
           </BentoCard>
         </BentoGrid>
-      </div>
-    </main>
+      </PageShell>
+    </>
   );
 }
