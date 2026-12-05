@@ -1,7 +1,7 @@
 import crypto from "crypto";
 import { decryptSecret, getEnv, parseEncryptionKey } from "@xlog/config";
 import { getDb, getInstanceSettings } from "@xlog/db";
-import { safeFetch } from "./safe-url";
+import { assertPublicUrl, safeFetch } from "./safe-url";
 
 const SIGNATURE_TTL_MS = 15 * 60 * 1000;
 /** How long cached remote public keys remain valid before re-fetch. */
@@ -265,15 +265,67 @@ function headerLookup(headers: Record<string, string>, name: string): string | u
   return undefined;
 }
 
-/** Parse a Cavage-style Signature header into key/value pairs. */
+/** Cap Signature / Signature-Input scans so a hostile header cannot burn CPU. */
+export const SIGNATURE_HEADER_MAX_CHARS = 8192;
+
+function isWordChar(ch: string): boolean {
+  const c = ch.charCodeAt(0);
+  return (c >= 48 && c <= 57) || (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || ch === "_";
+}
+
+function isSfLabelChar(ch: string): boolean {
+  return isWordChar(ch) || ch === "*" || ch === "-";
+}
+
+function isBase64Char(ch: string): boolean {
+  const c = ch.charCodeAt(0);
+  return (
+    (c >= 48 && c <= 57) ||
+    (c >= 65 && c <= 90) ||
+    (c >= 97 && c <= 122) ||
+    ch === "+" ||
+    ch === "/" ||
+    ch === "="
+  );
+}
+
+/**
+ * Parse a Cavage-style Signature header into key/value pairs.
+ * Linear scan (no backtracking regex). Only the first 8 KB is read.
+ */
 export function parseSignatureHeader(signatureHeader: string): ParsedSignatureHeader {
+  const header =
+    signatureHeader.length > SIGNATURE_HEADER_MAX_CHARS
+      ? signatureHeader.slice(0, SIGNATURE_HEADER_MAX_CHARS)
+      : signatureHeader;
   const parts: ParsedSignatureHeader = {};
-  // Support keyId="...", keyId='...', and unquoted simple tokens
-  const re = /(\w+)=(?:"([^"]*)"|'([^']*)'|([^\s,]+))/g;
-  let match: RegExpExecArray | null;
-  while ((match = re.exec(signatureHeader)) !== null) {
-    const value = match[2] ?? match[3] ?? match[4] ?? "";
-    (parts as Record<string, string>)[match[1]] = value;
+  const n = header.length;
+  let i = 0;
+  while (i < n) {
+    while (i < n && (header[i] === " " || header[i] === "\t" || header[i] === ",")) i++;
+    if (i >= n) break;
+    const keyStart = i;
+    while (i < n && isWordChar(header[i]!)) i++;
+    if (i === keyStart || i >= n || header[i] !== "=") {
+      while (i < n && header[i] !== ",") i++;
+      continue;
+    }
+    const key = header.slice(keyStart, i);
+    i++;
+    let value = "";
+    if (i < n && (header[i] === '"' || header[i] === "'")) {
+      const quote = header[i]!;
+      i++;
+      const valueStart = i;
+      while (i < n && header[i] !== quote) i++;
+      value = header.slice(valueStart, i);
+      if (i < n && header[i] === quote) i++;
+    } else {
+      const valueStart = i;
+      while (i < n && header[i] !== " " && header[i] !== "\t" && header[i] !== ",") i++;
+      value = header.slice(valueStart, i);
+    }
+    (parts as Record<string, string>)[key] = value;
   }
   return parts;
 }
@@ -359,13 +411,41 @@ export function extractSignatureKeyId(
 /**
  * Minimal Structured Fields dictionary parser for RFC 9421 byte sequences:
  *   sig1=:YmFzZTY0:, sig2=:abc=
+ * Linear scan, capped at 8 KB.
  */
 function parseSfDictionaryByteSequences(header: string): Record<string, string> {
+  const src =
+    header.length > SIGNATURE_HEADER_MAX_CHARS
+      ? header.slice(0, SIGNATURE_HEADER_MAX_CHARS)
+      : header;
   const out: Record<string, string> = {};
-  const re = /([a-zA-Z0-9_*-]+)=\s*:([A-Za-z0-9+/=]*):/g;
-  let m: RegExpExecArray | null;
-  while ((m = re.exec(header)) !== null) {
-    out[m[1]] = m[2];
+  const n = src.length;
+  let i = 0;
+  while (i < n) {
+    while (i < n && (src[i] === " " || src[i] === "\t" || src[i] === ",")) i++;
+    if (i >= n) break;
+    const keyStart = i;
+    while (i < n && isSfLabelChar(src[i]!)) i++;
+    const keyEnd = i;
+    if (keyEnd === keyStart || i >= n || src[i] !== "=") {
+      while (i < n && src[i] !== ",") i++;
+      continue;
+    }
+    i++;
+    while (i < n && (src[i] === " " || src[i] === "\t")) i++;
+    if (i >= n || src[i] !== ":") {
+      while (i < n && src[i] !== ",") i++;
+      continue;
+    }
+    i++;
+    const valueStart = i;
+    while (i < n && isBase64Char(src[i]!)) i++;
+    if (i < n && src[i] === ":") {
+      out[src.slice(keyStart, keyEnd)] = src.slice(valueStart, i);
+      i++;
+    } else {
+      while (i < n && src[i] !== ",") i++;
+    }
   }
   return out;
 }
@@ -932,14 +1012,31 @@ export async function fetchRemoteActorInbox(
   preferredUsername?: string;
 }> {
   const remote = await fetchRemoteActorDocument(actorUrl, opts);
-  if (remote) {
-    return {
-      inbox: remote.actor.inbox || remote.actorUrl.replace(/\/$/, "") + "/inbox",
-      sharedInbox: remote.actor.endpoints?.sharedInbox,
-      preferredUsername: remote.actor.preferredUsername,
-    };
+  const inboxRaw = remote?.actor.inbox;
+  if (!remote || typeof inboxRaw !== "string" || !inboxRaw.trim()) {
+    throw new Error("Remote actor document has no inbox");
   }
-  return { inbox: actorUrl.replace(/\/$/, "") + "/inbox" };
+  const inboxUrl = await assertPublicUrl(inboxRaw);
+  if (inboxUrl.protocol !== "https:") {
+    throw new Error("Remote inbox must use https");
+  }
+  let sharedInbox: string | undefined;
+  const sharedRaw = remote.actor.endpoints?.sharedInbox;
+  if (typeof sharedRaw === "string" && sharedRaw.trim()) {
+    try {
+      const sharedUrl = await assertPublicUrl(sharedRaw);
+      if (sharedUrl.protocol === "https:") sharedInbox = sharedUrl.href;
+    } catch (err) {
+      console.warn(
+        `fetchRemoteActorInbox: ignoring sharedInbox ${sharedRaw}: ${err instanceof Error ? err.message : String(err)}`
+      );
+    }
+  }
+  return {
+    inbox: inboxUrl.href,
+    sharedInbox,
+    preferredUsername: remote.actor.preferredUsername,
+  };
 }
 
 async function getCachedRemoteKey(
