@@ -38,15 +38,13 @@ export function AuthorDirectory() {
   return (
     <BentoCard size="full" index={0}>
       <BentoCardHeader>
-        <h2 className="text-xl font-semibold font-heading">Authors</h2>
-        <p className="text-sm text-muted-foreground mt-1">
-          People writing on this instance
-        </p>
+        <h2 className="type-kicker">Authors</h2>
+        <p className="type-meta">People writing on this instance</p>
       </BentoCardHeader>
       <BentoCardContent>
-        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <ul className="flex gap-3 overflow-x-auto scrollbar-none md:grid md:grid-cols-2 md:overflow-visible lg:grid-cols-3">
           {query.data.authors.map((a) => (
-            <li key={a.username}>
+            <li key={a.username} className="w-64 shrink-0 md:w-auto">
               <Link
                 href={a.profile_path}
                 className="flex items-start gap-3 rounded-lg border border-border p-3 transition-colors hover:bg-secondary/50"
