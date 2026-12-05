@@ -5,6 +5,19 @@ import { parseEncryptionKey } from "./secrets";
 const envSchema = z.object({
   NODE_ENV: z.enum(["development", "production", "test"]).default("development"),
   DATABASE_URL: z.string(),
+  DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(100).default(10),
+  DATABASE_CONNECTION_TIMEOUT_MS: z.coerce.number().int().min(100).max(120_000).default(5000),
+  DATABASE_STATEMENT_TIMEOUT_MS: z.coerce.number().int().min(100).max(600_000).default(15000),
+  DATABASE_IDLE_IN_TRANSACTION_TIMEOUT_MS: z.coerce
+    .number()
+    .int()
+    .min(100)
+    .max(600_000)
+    .default(15000),
+  /** OIDC issuer for MCP access tokens. Both this and MCP_OAUTH_RESOURCE must be set. */
+  MCP_OAUTH_ISSUER: z.string().url().optional(),
+  /** RFC 8707 resource indicator for this MCP server, e.g. https://example.com/mcp */
+  MCP_OAUTH_RESOURCE: z.string().url().optional(),
   REDIS_URL: z.string().default("redis://localhost:6379"),
   INSTANCE_DOMAIN: z.string().min(1),
   INSTANCE_NAME: z.string().default("x-log"),
