@@ -40,7 +40,7 @@ The API keeps Bun because migrations are loaded from `packages/db/src/migrations
 
 The web dependencies are installed with Debian Bun, not Alpine. Next traces `sharp` for the libc it was installed on. An Alpine install would put the musl binary into a Debian runtime and image optimization would fail. The combined image stays on Alpine for both install and `next start`, so its libc matches.
 
-`next build` itself is run with Node 22, not Bun. Bun 1.3.13 crashes while collecting page data (`Expected CommonJS module to have a function wrapper`). The Node binary is copied from a digest-pinned image into the build stage only. The split web runtime is still distroless Node. The combined runtime is still Bun.
+`next build` and `next start` are run with Node 22, not Bun. Bun 1.3.13 crashes while loading Next's compiled server runtime (`Expected CommonJS module to have a function wrapper`). The split web image builds with Node and runs on distroless Node. The combined image copies the same Alpine Node binary into the runtime so `apps/web` `start` can call it. The API and the worker still run on Bun.
 
 Digests were taken on 2026-12-05 with `docker buildx imagetools inspect` (index digests, so amd64 and arm64 both resolve):
 
@@ -115,7 +115,7 @@ docker compose -f infra/compose/docker-compose.yml --env-file infra/compose/.env
 docker build -t xlog .
 ```
 
-`CMD` is still `bun run start` (API on 8080, Next on 3000, worker in the same container) and the user is `bun`. That process still needs every secret. `turbo run start` and `turbo run dev` use `envMode: loose` so Turbo does not strip runtime variables that are not listed in `turbo.json`. Use the combined image only to get back to a known boot, then return to the split file. Retire the combined image once the split stack is healthy.
+`CMD` is still `bun run start` (API on 8080, Next on 3000, worker in the same container) and the user is `bun`. Do not set `PORT` on this container. The API and `next start` both read it, so one value binds both to the same port. Leave it unset and the API stays on 8080 while Next stays on 3000. That process still needs every secret. `turbo run start` and `turbo run dev` use `envMode: loose` so Turbo does not strip runtime variables that are not listed in `turbo.json`. Use the combined image only to get back to a known boot, then return to the split file. Retire the combined image once the split stack is healthy.
 
 6. The GHCR workflow was not changed to push `xlog-api`, `xlog-web`, or `xlog-worker`. Those tags (`xlog-*:local`) are local. Adding them to the push workflow is a later step, after rotation.
 

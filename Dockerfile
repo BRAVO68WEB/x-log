@@ -36,9 +36,9 @@ COPY apps/web apps/web
 COPY apps/worker apps/worker
 COPY packages packages
 ENV NEXT_TELEMETRY_DISABLED=1
-# Next's production build is run with Node. Bun 1.3.13 crashes while
-# collecting page data. The API bundle is still built with Bun. Runtime
-# start stays on Bun (`next start` does not hit that collector).
+# Next's production build and `next start` both crash under Bun 1.3.13
+# while loading its compiled server runtime. Node runs those two. The API
+# bundle is still built with Bun, and the API and worker still start with Bun.
 RUN bun run --filter @xlog/api build \
     && if [ -x apps/web/node_modules/next/dist/bin/next ]; then NEXT=/app/apps/web/node_modules/next/dist/bin/next; \
        elif [ -x node_modules/next/dist/bin/next ]; then NEXT=/app/node_modules/next/dist/bin/next; \
@@ -47,14 +47,18 @@ RUN bun run --filter @xlog/api build \
     && rm -rf /app/.turbo /app/apps/web/.next/cache
 
 FROM ${BUN_IMAGE} AS run
+COPY --from=nodebin /usr/local/bin/node /usr/local/bin/node
 WORKDIR /app
+# Do not set PORT. The API defaults to 8080 and `next start` defaults to 3000.
+# One PORT value would put both processes on the same port.
 ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \
     HOME=/tmp \
     XDG_CONFIG_HOME=/tmp \
-    XDG_CACHE_HOME=/tmp \
-    PORT=8080
+    XDG_CACHE_HOME=/tmp
 COPY --from=build --chown=bun:bun /app /app
+# WORKDIR creates /app as root. --chown applies to the copied tree, not that directory.
+RUN chown bun:bun /app
 USER bun
 EXPOSE 8080 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=40s --retries=3 \
