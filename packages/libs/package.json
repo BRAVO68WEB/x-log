@@ -13,7 +13,7 @@
   },
   "dependencies": {
     "@xlog/config": "workspace:*",
-    "hono": "^4.13.13",
+    "hono": "^4.13.23",
     "jose": "^6.2.13"
   }
 }
