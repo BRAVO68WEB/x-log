@@ -272,9 +272,14 @@ async function uploadEditorImage(file: File): Promise<string> {
   return url;
 }
 
-function resolveNovelInitialContent(content?: JSONContent | string): JSONContent | undefined {
-  if (content == null || content === "") return undefined;
-  return typeof content === "string" ? undefined : content;
+function resolveNovelInitialContent(
+  content?: JSONContent | string
+): JSONContent | string | undefined {
+  if (content == null) return undefined;
+  if (typeof content === "string") {
+    return content.trim() === "" ? undefined : content;
+  }
+  return content;
 }
 
 interface EditorProps {

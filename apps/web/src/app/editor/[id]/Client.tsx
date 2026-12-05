@@ -6,30 +6,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { postsApi } from "@/lib/api";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
 import EditorClient from "../Client";
-import type { JSONContent } from "@tiptap/core";
-
-function hasMeaningfulTipTapContent(content: JSONContent | null): boolean {
-  if (!content || content.type !== "doc") {
-    return false;
-  }
-
-  const nodes = Array.isArray(content.content) ? content.content : [];
-  if (nodes.length === 0) {
-    return false;
-  }
-
-  const hasText = (node: JSONContent): boolean => {
-    if (typeof node.text === "string" && node.text.trim().length > 0) {
-      return true;
-    }
-    if (node.type === "image" && typeof node.attrs?.src === "string") {
-      return true;
-    }
-    return Array.isArray(node.content) && node.content.some(hasText);
-  };
-
-  return nodes.some(hasText);
-}
+import { editorInitialContent } from "@/lib/post-content";
 
 export default function EditPostClient(props: { params: Promise<{ id: string }> }) {
   const params = use(props.params);
@@ -76,11 +53,13 @@ export default function EditPostClient(props: { params: Promise<{ id: string }> 
     );
   }
 
-  // Some older/markdown-authored posts have an empty TipTap doc stored as
-  // content_blocks_json. Fall back to rendered HTML so edit opens real content.
-  const initialContent: JSONContent | string = hasMeaningfulTipTapContent(post.content_blocks_json)
-    ? (post.content_blocks_json as JSONContent)
-    : post.content_html || "";
+  // MCP/REST posts store an empty TipTap doc. Open the markdown (or HTML
+  // converted to markdown) so the editor is not blank.
+  const initialContent = editorInitialContent({
+    blocks: post.content_blocks_json,
+    markdown: post.content_markdown,
+    html: post.content_html,
+  });
 
   return (
     <EditorClient

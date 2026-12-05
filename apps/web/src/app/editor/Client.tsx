@@ -9,6 +9,7 @@ import toast, { Toaster } from "react-hot-toast";
 import { useMutation } from "react-query";
 import type { JSONContent } from "@tiptap/core";
 import { withCsrf } from "@/lib/csrf";
+import { editorInitialContent } from "@/lib/post-content";
 
 interface EditorClientProps {
   postId?: string;
@@ -220,7 +221,10 @@ export default function EditorClient({
                   setHashtags(snap.hashtags);
                   setBannerUrl(snap.banner_url || undefined);
                   setContent(
-                    (snap.content_blocks_json as JSONContent) || snap.content_markdown
+                    editorInitialContent({
+                      blocks: snap.content_blocks_json,
+                      markdown: snap.content_markdown,
+                    })
                   );
                   setEditorKey((k) => k + 1);
                 }}
