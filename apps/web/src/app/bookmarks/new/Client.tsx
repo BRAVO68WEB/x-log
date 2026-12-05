@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
 import { bookmarksApi, type BookmarkItem } from "@/lib/api";
 import { Search, Bookmark } from "lucide-react";
+import { PageShell } from "@/components/layout/PageShell";
 
 interface Post {
   id: string;
@@ -51,11 +52,11 @@ export default function NewBookmarkClient() {
   );
 
   return (
-    <main className="min-h-screen py-8 px-4">
+    <PageShell variant="list">
       <div className="max-w-3xl mx-auto">
         <div className="flex items-center justify-between mb-8">
           <div>
-            <h1 className="text-4xl font-normal tracking-[-0.03em] font-heading">Add Bookmark</h1>
+            <h1 className="type-h1">Add Bookmark</h1>
             <p className="text-muted-foreground mt-2">Search for a post to bookmark</p>
           </div>
           <Button variant="ghost" onClick={() => router.back()}>
@@ -160,6 +161,6 @@ export default function NewBookmarkClient() {
           )}
         </div>
       </div>
-    </main>
+    </PageShell>
   );
 }

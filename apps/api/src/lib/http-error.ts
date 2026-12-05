@@ -1,6 +1,7 @@
 import type { Context } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { ZodError } from "zod";
+import { isDatabaseUnavailable } from "@xlog/db";
 
 /**
  * Structured API error body. Keeps `error` string for existing clients,
@@ -16,7 +17,7 @@ export type ApiErrorBody = {
 export class ApiError extends Error {
   constructor(
     message: string,
-    public status: 400 | 401 | 403 | 404 | 409 | 422 | 429 | 500 = 400,
+    public status: 400 | 401 | 403 | 404 | 409 | 422 | 429 | 500 | 503 = 400,
     public code?: string,
     public details?: ApiErrorBody["details"]
   ) {
@@ -64,6 +65,16 @@ export function mapThrownError(err: unknown): {
         error: err.message,
         code: err.code,
         details: err.details,
+      },
+    };
+  }
+
+  if (isDatabaseUnavailable(err)) {
+    return {
+      status: 503,
+      body: {
+        error: "Database unavailable",
+        code: "database_unavailable",
       },
     };
   }

@@ -25,6 +25,11 @@ apps/web/tsconfig.tsbuildinfo
 .env.development.local
 .env.test.local
 .env.production.local
+# Local seed passwords (scripts/seed-dev.ts). Not covered by the .env* patterns.
+.seed-credentials.local
+
+# Compose service env files. Examples (*.env.example) stay tracked.
+infra/compose/env/*.env
 
 # IDE
 .vscode/

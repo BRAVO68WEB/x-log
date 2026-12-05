@@ -16,4 +16,5 @@ Also see:
 - Root [README.md](../../README.md) — product overview
 - [Development guide](../development.md) — local setup, tests, monorepo
 - [deploy/DEPLOY.md](../../deploy/DEPLOY.md) — hosting, env, media S3, OTEL
+- [Container hardening](../ops/HARDENING.md) — image split, compose, secret rotation order
 - API reference: `/docs` (Scalar) and `/api/openapi.json` when the API is running

@@ -201,6 +201,23 @@ describe("signHttpRequest GET (authorized fetch)", () => {
 });
 
 describe("parseSignatureHeader", () => {
+  test("finishes a pathological header quickly", () => {
+    const header = `${"a".repeat(100_000)}=`;
+    const started = performance.now();
+    const parts = parseSignatureHeader(header);
+    expect(performance.now() - started).toBeLessThan(50);
+    expect(parts).toEqual({});
+  });
+
+  test("finishes a pathological RFC 9421 signature quickly", () => {
+    const sig = `sig1=:${"A".repeat(100_000)}`;
+    const input = `sig1=("@method");keyid="${"k".repeat(100_000)}"`;
+    const started = performance.now();
+    const parsed = parseRfc9421Signatures(sig, input);
+    expect(performance.now() - started).toBeLessThan(50);
+    expect(parsed).toEqual([]);
+  });
+
   test("extracts keyId algorithm headers signature", () => {
     const header =
       'keyId="https://example.com/ap/users/alice#main-key",algorithm="rsa-sha256",headers="(request-target) host date",signature="abc+DEF/123="';

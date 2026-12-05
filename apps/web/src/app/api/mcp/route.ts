@@ -59,6 +59,7 @@ async function proxy(request: NextRequest, forceLegacy = false) {
       method: request.method,
       headers,
       body: body && body.byteLength > 0 ? body : undefined,
+      signal: AbortSignal.timeout(30_000),
       // @ts-expect-error duplex needed for some runtimes when streaming body
       duplex: body ? "half" : undefined,
     });
@@ -76,7 +77,7 @@ async function proxy(request: NextRequest, forceLegacy = false) {
     responseHeaders.set("Access-Control-Allow-Origin", "*");
     responseHeaders.set(
       "Access-Control-Expose-Headers",
-      "Mcp-Session-Id, MCP-Protocol-Version, Content-Type"
+      "Mcp-Session-Id, MCP-Protocol-Version, Content-Type, WWW-Authenticate"
     );
 
     return new NextResponse(response.body, {

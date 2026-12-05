@@ -1,5 +1,6 @@
 import { Hono } from "hono";
-import { mcpAuthMiddleware, requireMCPAuth } from "../middleware/mcp-auth";
+import { mcpAuthMiddleware, mcpChallengeHeader, requireMCPAuth } from "../middleware/mcp-auth";
+import { mcpToolScopeDecision } from "../mcp/access";
 import { callMcpTool, listMcpTools } from "../mcp/tools";
 import { isMcpEnabled } from "../mcp/context";
 
@@ -75,7 +76,12 @@ mcpLegacyRoutes.post("/", mcpAuthMiddleware, requireMCPAuth, async (c) => {
 
     const { method, params, id } = body;
     const auth = c.get("mcpAuth")!;
-    const ctx = { apiKey: auth.apiKey, actor: auth.actor };
+    const ctx = {
+      apiKey: auth.apiKey,
+      actor: auth.actor,
+      authType: auth.authType,
+      scopes: auth.scopes,
+    };
     let result: any;
 
     switch (method) {
@@ -114,6 +120,28 @@ mcpLegacyRoutes.post("/", mcpAuthMiddleware, requireMCPAuth, async (c) => {
               id,
             } as MCPResponse,
             400
+          );
+        }
+        const decision = mcpToolScopeDecision(params.name, ctx);
+        if (!decision.ok && "required" in decision) {
+          return c.json(
+            {
+              jsonrpc: "2.0",
+              error: {
+                code: -32003,
+                message: "insufficient_scope",
+                data: decision.required,
+              },
+              id,
+            } as MCPResponse,
+            403,
+            {
+              "WWW-Authenticate": mcpChallengeHeader({
+                error: "insufficient_scope",
+                description: "insufficient_scope",
+                scope: decision.required,
+              }),
+            }
           );
         }
         result = await callMcpTool(params.name, params.arguments || {}, ctx);

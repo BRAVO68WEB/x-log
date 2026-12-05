@@ -1,6 +1,7 @@
 import { AuthGuard } from "@/components/AuthGuard";
 import type { Metadata } from "next";
 import AnalyticsDashboard from "./AnalyticsDashboard";
+import { PageShell } from "@/components/layout/PageShell";
 
 export const metadata: Metadata = {
   title: "Analytics — x-log",
@@ -10,11 +11,11 @@ export const metadata: Metadata = {
 export default function AnalyticsPage() {
   return (
     <AuthGuard>
-      <main className="min-h-screen py-8 px-4">
+      <PageShell variant="admin">
         <div className="max-w-7xl mx-auto">
           <AnalyticsDashboard />
         </div>
-      </main>
+      </PageShell>
     </AuthGuard>
   );
 }

@@ -10,6 +10,7 @@ import {
   BentoCardHeader,
   BentoCardContent,
 } from "@/components/ui/bento-grid";
+import { Stat } from "@/components/bento/Stat";
 import { Label } from "@/components/ui/label";
 import { analyticsApi, type AnalyticsSummary } from "@/lib/api";
 
@@ -163,7 +164,7 @@ export default function AnalyticsDashboard({ embedded = false }: { embedded?: bo
       {!embedded && (
         <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
           <div>
-            <h1 className="text-4xl font-normal tracking-[-0.03em] font-heading">Analytics</h1>
+            <h1 className="type-h1">Analytics</h1>
             <p className="text-muted-foreground mt-2">
               First-party page views
               {data.scope === "own" ? " for your posts" : " across the instance"}.
@@ -207,39 +208,24 @@ export default function AnalyticsDashboard({ embedded = false }: { embedded?: bo
       )}
 
       <BentoGrid columns={3}>
-        <BentoCard index={0} accent>
-          <BentoCardHeader>
-            <p className="text-xs uppercase tracking-wide text-muted-foreground">Total views</p>
-          </BentoCardHeader>
-          <BentoCardContent>
-            <p className="text-3xl font-semibold tabular-nums">
-              {data.total_views.toLocaleString()}
-            </p>
-            <p className="text-xs text-muted-foreground mt-1">Last {data.days} days</p>
-          </BentoCardContent>
-        </BentoCard>
-        <BentoCard index={1}>
-          <BentoCardHeader>
-            <p className="text-xs uppercase tracking-wide text-muted-foreground">Daily average</p>
-          </BentoCardHeader>
-          <BentoCardContent>
-            <p className="text-3xl font-semibold tabular-nums">{avg.toLocaleString()}</p>
-            <p className="text-xs text-muted-foreground mt-1">
-              Across {data.daily.length} active day{data.daily.length === 1 ? "" : "s"}
-            </p>
-          </BentoCardContent>
-        </BentoCard>
-        <BentoCard index={2}>
-          <BentoCardHeader>
-            <p className="text-xs uppercase tracking-wide text-muted-foreground">Scope</p>
-          </BentoCardHeader>
-          <BentoCardContent>
-            <p className="text-3xl font-semibold capitalize">{data.scope}</p>
-            <p className="text-xs text-muted-foreground mt-1">
-              {data.scope === "all" ? "Admin · all authors" : "Your posts only"}
-            </p>
-          </BentoCardContent>
-        </BentoCard>
+        <Stat
+          label="Total views"
+          value={data.total_views.toLocaleString()}
+          meta={`Last ${data.days} days`}
+          index={0}
+        />
+        <Stat
+          label="Daily average"
+          value={avg.toLocaleString()}
+          meta={`Across ${data.daily.length} active day${data.daily.length === 1 ? "" : "s"}`}
+          index={1}
+        />
+        <Stat
+          label="Scope"
+          value={<span className="capitalize">{data.scope}</span>}
+          meta={data.scope === "all" ? "Admin · all authors" : "Your posts only"}
+          index={2}
+        />
       </BentoGrid>
 
       <BentoGrid columns={2}>

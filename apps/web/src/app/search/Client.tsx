@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { BentoGrid, BentoCard, BentoCardContent } from "@/components/ui/bento-grid";
 import Link from "next/link";
 import { useInfiniteQuery, useQuery } from "react-query";
+import { PageShell } from "@/components/layout/PageShell";
 
 interface SearchPost {
   id: string;
@@ -213,14 +214,14 @@ function SearchResults() {
 
 export default function SearchClient() {
   return (
-    <main className="min-h-screen py-8 px-4">
+    <PageShell variant="feed">
       <div className="max-w-7xl mx-auto">
-        <h1 className="text-4xl font-normal tracking-[-0.03em] mb-8 font-heading">Search</h1>
+        <h1 className="type-h1 mb-8">Search</h1>
         <div className="mb-8">
           <SearchBar />
         </div>
         <SearchResults />
       </div>
-    </main>
+    </PageShell>
   );
 }

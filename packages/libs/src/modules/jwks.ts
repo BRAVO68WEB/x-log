@@ -52,4 +52,6 @@ export class JWKS {
   }
 }
 
-JWKS.getInstance(env.OIDC_DISCOVERY_URL);
+if (env.OIDC_DISCOVERY_URL) {
+  JWKS.getInstance(env.OIDC_DISCOVERY_URL);
+}

@@ -586,6 +586,8 @@ Compose responsibilities:
 
 ## 22) Example Docker Compose (outline)
 
+The maintained files are `infra/compose/docker-compose.yml` and `docs/ops/HARDENING.md`. This outline is not a deploy recipe. The database password is supplied from the environment.
+
 ```yaml
 version: "3.9"
 services:
@@ -594,7 +596,7 @@ services:
     environment:
       POSTGRES_DB: xlog
       POSTGRES_USER: xlog
-      POSTGRES_PASSWORD: xlogpass
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
     volumes:
       - db_data:/var/lib/postgresql/data
     healthcheck:

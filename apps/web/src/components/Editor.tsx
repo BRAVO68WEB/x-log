@@ -26,6 +26,7 @@ import toast from "react-hot-toast";
 import { useMutation } from "react-query";
 import { cn } from "@/lib/utils";
 import { withCsrf } from "@/lib/csrf";
+import { escapeMarkdownTableCell } from "@/lib/markdown-table";
 
 // Swap Enter and Cmd+Enter behavior:
 //   Enter       → hard break (<br>, new line in same paragraph)
@@ -53,7 +54,7 @@ const turndownService = new TurndownService({
 turndownService.addRule("tableCell", {
   filter: ["th", "td"],
   replacement(content) {
-    return ` ${content.trim().replace(/\|/g, "\\|").replace(/\n/g, " ")} |`;
+    return ` ${escapeMarkdownTableCell(content.trim()).replace(/\n/g, " ")} |`;
   },
 });
 

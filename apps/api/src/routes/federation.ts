@@ -8,6 +8,7 @@ import {
   getOutboxUrlSync,
   getFollowersUrlSync,
   getFollowingUrlSync,
+  activityPubDistribution,
   createArticleObjectSync,
   createCreateActivity,
   verifySignature,
@@ -175,9 +176,20 @@ async function processInboxActivity(
       return;
     }
 
-    const { inbox, sharedInbox, preferredUsername } = await fetchRemoteActorInbox(remoteActor, {
-      signerUserId: userId,
-    });
+    let inbox: string;
+    let sharedInbox: string | undefined;
+    let preferredUsername: string | undefined;
+    try {
+      const resolved = await fetchRemoteActorInbox(remoteActor, { signerUserId: userId });
+      inbox = resolved.inbox;
+      sharedInbox = resolved.sharedInbox;
+      preferredUsername = resolved.preferredUsername;
+    } catch (err) {
+      console.warn(
+        `Follow rejected: inbox lookup failed for ${remoteActor}: ${err instanceof Error ? err.message : String(err)}`
+      );
+      return;
+    }
     // Prefer personal inbox for directed Accept (Mastodon); fall back to sharedInbox
     // (Threads shared inbox works too). Every candidate must be public https.
     const deliveryInboxes: string[] = [];
@@ -538,6 +550,13 @@ federationRoutes.get("/post/:id", async (c) => {
     .where("posts.published_at", "is not", null)
     .executeTakeFirst();
 
+  if (post?.published_at && !activityPubDistribution(post.visibility).anonymousObject) {
+    return c.json({ error: "Not found" }, 404, {
+      "Content-Type": "application/activity+json",
+      "Cache-Control": "no-store",
+    });
+  }
+
   if (!post || !post.published_at) {
     // Check if this was a previously published post (now deleted) → 410 Gone
     const settings410 = await getInstanceSettings();
@@ -564,6 +583,7 @@ federationRoutes.get("/post/:id", async (c) => {
   }
 
   const settings = await getInstanceSettings();
+  const distribution = activityPubDistribution(post.visibility);
   const actorId = getActorUrlSync(post.username, settings.instance_domain);
   const followersUrl = getFollowersUrlSync(post.username, settings.instance_domain);
   const contentHtml = renderMarkdownSync(post.content_markdown);
@@ -580,14 +600,14 @@ federationRoutes.get("/post/:id", async (c) => {
     post.banner_url,
     {
       updated: post.updated_at,
-      visibility: (post.visibility as "public" | "unlisted" | "private") || "public",
+      visibility: distribution.visibility,
       followersUrl,
     }
   );
 
   return c.json(article, 200, {
     "Content-Type": "application/activity+json",
-    "Cache-Control": "max-age=180",
+    "Cache-Control": distribution.visibility === "public" ? "max-age=180" : "private, no-store",
   });
 });
 
@@ -617,6 +637,7 @@ federationRoutes.get("/ap/users/:username/outbox", async (c) => {
     .select(db.fn.countAll().as("count"))
     .where("author_id", "=", user.id)
     .where("published_at", "is not", null)
+    .where("visibility", "=", "public")
     .executeTakeFirst();
   const totalItems = Number(countResult?.count || 0);
 
@@ -645,6 +666,7 @@ federationRoutes.get("/ap/users/:username/outbox", async (c) => {
     .selectAll()
     .where("author_id", "=", user.id)
     .where("published_at", "is not", null)
+    .where("visibility", "=", "public")
     .orderBy("published_at", "desc")
     .limit(PAGE_SIZE)
     .offset(offset)
@@ -665,7 +687,7 @@ federationRoutes.get("/ap/users/:username/outbox", async (c) => {
       settings.instance_domain,
       post.summary || undefined,
       post.banner_url,
-      { visibility: "public", followersUrl }
+      { visibility: activityPubDistribution(post.visibility).visibility, followersUrl }
     );
 
     const activityId = `https://${settings.instance_domain}/ap/activities/create/${post.id}`;
@@ -925,8 +947,9 @@ federationRoutes.post("/ap/users/:username/inbox", inboxBodyLimit, async (c) => 
       console.warn(`Inbox rejected: blocked domain actor=${activity.actor}`);
       return c.json({ error: "Forbidden" }, 403);
     }
-  } catch {
-    /* ignore */
+  } catch (err) {
+    console.error("Inbox blocklist lookup failed; denying", err);
+    return c.json({ error: "Forbidden" }, 403);
   }
 
   // Verify HTTP Signature (signed remote key fetch for authorized-fetch servers)
@@ -1050,8 +1073,9 @@ federationRoutes.post("/ap/inbox", inboxBodyLimit, async (c) => {
       console.warn(`Shared inbox rejected: blocked domain actor=${activity.actor}`);
       return c.json({ error: "Forbidden" }, 403);
     }
-  } catch {
-    /* ignore */
+  } catch (err) {
+    console.error("Shared inbox blocklist lookup failed; denying", err);
+    return c.json({ error: "Forbidden" }, 403);
   }
 
   // Resolve a local signer for authorized-fetch key lookup before verify

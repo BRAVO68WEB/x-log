@@ -66,8 +66,11 @@ For Docker Compose:
 
 ```bash
 make setup
-# edits infra/compose/.env
+# edits infra/compose/.env — set POSTGRES_PASSWORD and REDIS_PASSWORD
+# (openssl rand -hex 24). There is no default password.
 ```
+
+Dev compose publishes Postgres and Redis on `127.0.0.1` only. Do not start it while something else is bound to `127.0.0.1:6379`. Production compose and the image split are in [docs/ops/HARDENING.md](ops/HARDENING.md).
 
 ### 3. Start dependencies
 

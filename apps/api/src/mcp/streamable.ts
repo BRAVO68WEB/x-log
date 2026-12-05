@@ -51,6 +51,8 @@ export async function handleStatelessMcp(c: Context, auth: MCPAuthContext): Prom
   const server = createMcpServer({
     apiKey: auth.apiKey,
     actor: auth.actor,
+    authType: auth.authType,
+    scopes: auth.scopes,
   });
 
   const transport = new WebStandardStreamableHTTPServerTransport({

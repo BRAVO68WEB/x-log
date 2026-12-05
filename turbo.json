@@ -8,7 +8,8 @@
     },
     "dev": {
       "cache": false,
-      "persistent": true
+      "persistent": true,
+      "envMode": "loose"
     },
     "lint": {
       "dependsOn": ["^lint"]
@@ -16,7 +17,15 @@
     "type-check": {
       "dependsOn": ["^type-check"]
     },
-    "migrate": {},
-    "start": {}
+    "migrate": {
+      "cache": false,
+      "dependsOn": ["^migrate"],
+      "passThroughEnv": ["DATABASE_URL"]
+    },
+    "start": {
+      "cache": false,
+      "persistent": true,
+      "envMode": "loose"
+    }
   }
 }

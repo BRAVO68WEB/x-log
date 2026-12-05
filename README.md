@@ -91,11 +91,13 @@ Environment variables:
 
 When running `make dev`, the following services will be available:
 
-- API server on http://localhost:8080 (internal, not exposed in production)
-- Web server on http://localhost:3000 (public-facing)
+- API server on http://127.0.0.1:8080
+- Web server on http://127.0.0.1:3000
 - Worker service (background jobs)
-- PostgreSQL on localhost:5432
-- Redis on localhost:6379
+- PostgreSQL on 127.0.0.1:5432
+- Redis on 127.0.0.1:6379 (password from `infra/compose/.env`)
+
+The production compose file does not publish Postgres or Redis. See [docs/ops/HARDENING.md](docs/ops/HARDENING.md). Rotate production secrets before using it.
 
 ### API Architecture
 

@@ -97,6 +97,14 @@ module.exports = {
         md: "calc(var(--radius) - 2px)",
         sm: "calc(var(--radius) - 4px)",
       },
+      transitionDuration: {
+        fast: "var(--duration-fast)",
+        base: "var(--duration-base)",
+        enter: "var(--duration-enter)",
+      },
+      transitionTimingFunction: {
+        "out-soft": "var(--ease-out)",
+      },
       keyframes: {
         "accordion-down": {
           from: { height: "0" },

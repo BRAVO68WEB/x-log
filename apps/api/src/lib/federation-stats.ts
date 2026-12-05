@@ -84,12 +84,44 @@ export async function retryDelivery(deliveryId: string): Promise<{ ok: boolean; 
   if (!row.user_id || !row.post_id || !row.remote_inbox) {
     return { ok: false, error: "Delivery missing metadata for retry" };
   }
+  if (!row.activity_json) {
+    return { ok: false, error: "Delivery has no stored activity to retry" };
+  }
+
+  const paused = await db
+    .selectFrom("followers")
+    .select("id")
+    .where("local_user_id", "=", row.user_id)
+    .where("inbox_url", "=", row.remote_inbox)
+    .where("delivery_paused", "=", true)
+    .executeTakeFirst();
+  if (paused) {
+    return { ok: false, error: "Delivery is paused for this follower inbox" };
+  }
+
+  const activityJson = JSON.stringify(row.activity_json);
+  let activityType: "Create" | "Update" | "Delete" | "Like" | "Undo" | undefined;
+  try {
+    const parsed = JSON.parse(activityJson) as { type?: string };
+    if (
+      parsed.type === "Create" ||
+      parsed.type === "Update" ||
+      parsed.type === "Delete" ||
+      parsed.type === "Like" ||
+      parsed.type === "Undo"
+    ) {
+      activityType = parsed.type;
+    }
+  } catch {
+    return { ok: false, error: "Stored activity is not valid JSON" };
+  }
 
   await db
     .updateTable("deliveries")
     .set({
       status: "pending",
       last_error: null,
+      claim_token: null,
       updated_at: new Date(),
     })
     .where("id", "=", deliveryId)
@@ -100,7 +132,8 @@ export async function retryDelivery(deliveryId: string): Promise<{ ok: boolean; 
     userId: row.user_id,
     postId: row.post_id,
     inboxUrl: row.remote_inbox,
-    activityJson: row.activity_json ? JSON.stringify(row.activity_json) : undefined,
+    activityType,
+    activityJson,
   });
 
   return { ok: true };

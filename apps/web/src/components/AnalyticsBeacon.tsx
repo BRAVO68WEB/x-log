@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { createAnalyticsSessionId } from "@/lib/session-id";
 
 const SESSION_KEY = "xlog_aid";
 
@@ -8,10 +9,7 @@ function getOrCreateSessionId(): string {
   try {
     let id = localStorage.getItem(SESSION_KEY);
     if (!id) {
-      id =
-        typeof crypto !== "undefined" && crypto.randomUUID
-          ? crypto.randomUUID()
-          : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+      id = createAnalyticsSessionId();
       localStorage.setItem(SESSION_KEY, id);
     }
     return id;

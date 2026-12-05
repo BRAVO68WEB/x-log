@@ -55,4 +55,14 @@ describe("mapThrownError", () => {
     expect(r.body.error).toBe("Internal server error");
     expect(r.body.code).toBe("internal_error");
   });
+
+  test("pool acquire and statement timeouts are 503", () => {
+    const timeout = mapThrownError(Object.assign(new Error("timeout exceeded when trying to connect"), { code: "ETIMEDOUT" }));
+    expect(timeout.status).toBe(503);
+    expect(timeout.body.code).toBe("database_unavailable");
+    const statement = mapThrownError(Object.assign(new Error("canceling statement due to statement timeout"), { code: "57014" }));
+    expect(statement.status).toBe(503);
+    const unique = mapThrownError(Object.assign(new Error("duplicate key"), { code: "23505" }));
+    expect(unique.status).toBe(500);
+  });
 });

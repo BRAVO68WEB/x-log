@@ -1,6 +1,7 @@
 import { getDb, getInstanceSettings } from "@xlog/db";
 import { generateId } from "@xlog/snowflake";
 import {
+  activityPubDistribution,
   getActorUrlSync,
   getFollowersUrlSync,
   createDeleteActivity,
@@ -23,7 +24,25 @@ export type CreatePostInput = {
   hashtags?: string[];
   visibility?: "public" | "unlisted" | "private";
   summary?: string | null;
+  /** Stable retry key. Unique per author when set. */
+  client_request_id?: string | null;
+  /**
+   * When true, reuse an unpublished post with the same title and markdown
+   * updated in the last 10 minutes. MCP sets this; the web editor does not.
+   */
+  dedupe_recent?: boolean;
 };
+
+const DEDUPE_WINDOW_MS = 10 * 60 * 1000;
+
+function isUniqueViolation(err: unknown): boolean {
+  let current: unknown = err;
+  for (let i = 0; i < 4 && current && typeof current === "object"; i++) {
+    if ("code" in current && (current as { code?: unknown }).code === "23505") return true;
+    current = "cause" in current ? (current as { cause?: unknown }).cause : null;
+  }
+  return false;
+}
 
 export type UpdatePostInput = Partial<CreatePostInput>;
 
@@ -112,9 +131,60 @@ export function assertCanEditPost(
   }
 }
 
+async function loadCreatedPost(postId: string) {
+  const db = getDb();
+  return db
+    .selectFrom("posts")
+    .innerJoin("users", "users.id", "posts.author_id")
+    .leftJoin("user_profiles", "user_profiles.user_id", "users.id")
+    .select([
+      "posts.id",
+      "posts.title",
+      "posts.banner_url",
+      "posts.content_markdown",
+      "posts.summary",
+      "posts.hashtags",
+      "posts.like_count",
+      "posts.published_at",
+      "posts.updated_at",
+      "posts.visibility",
+      "users.username",
+      "user_profiles.full_name",
+      "user_profiles.avatar_url",
+    ])
+    .where("posts.id", "=", postId)
+    .executeTakeFirstOrThrow();
+}
+
 export async function createPost(actor: PostActor, data: CreatePostInput) {
   const db = getDb();
   const settings = await getInstanceSettings();
+
+  if (data.client_request_id) {
+    const existing = await db
+      .selectFrom("posts")
+      .select("id")
+      .where("author_id", "=", actor.id)
+      .where("client_request_id", "=", data.client_request_id)
+      .executeTakeFirst();
+    if (existing) return loadCreatedPost(existing.id);
+  }
+
+  if (data.dedupe_recent) {
+    const cutoff = new Date(Date.now() - DEDUPE_WINDOW_MS);
+    const existing = await db
+      .selectFrom("posts")
+      .select("id")
+      .where("author_id", "=", actor.id)
+      .where("title", "=", data.title)
+      .where("content_markdown", "=", data.content_markdown)
+      .where("published_at", "is", null)
+      .where("updated_at", ">=", cutoff)
+      .orderBy("updated_at", "desc")
+      .executeTakeFirst();
+    if (existing) return loadCreatedPost(existing.id);
+  }
+
   const postId = generateId();
   const apObjectId = `https://${settings.instance_domain}/post/${postId}`;
   const hashtags = data.hashtags ?? [];
@@ -125,23 +195,37 @@ export async function createPost(actor: PostActor, data: CreatePostInput) {
     content_markdown: data.content_markdown,
   }) as Record<string, unknown>;
 
-  await db
-    .insertInto("posts")
-    .values({
-      id: postId,
-      author_id: actor.id,
-      title: data.title,
-      banner_url: data.banner_url || null,
-      content_markdown: data.content_markdown,
-      content_blocks_json: blocks as any,
-      summary: data.summary || null,
-      hashtags,
-      visibility,
-      ap_object_id: apObjectId,
-      like_count: 0,
-      current_version: 1,
-    })
-    .execute();
+  try {
+    await db
+      .insertInto("posts")
+      .values({
+        id: postId,
+        author_id: actor.id,
+        title: data.title,
+        banner_url: data.banner_url || null,
+        content_markdown: data.content_markdown,
+        content_blocks_json: blocks as any,
+        summary: data.summary || null,
+        hashtags,
+        visibility,
+        ap_object_id: apObjectId,
+        like_count: 0,
+        current_version: 1,
+        client_request_id: data.client_request_id ?? null,
+      })
+      .execute();
+  } catch (err) {
+    if (data.client_request_id && isUniqueViolation(err)) {
+      const existing = await db
+        .selectFrom("posts")
+        .select("id")
+        .where("author_id", "=", actor.id)
+        .where("client_request_id", "=", data.client_request_id)
+        .executeTakeFirst();
+      if (existing) return loadCreatedPost(existing.id);
+    }
+    throw err;
+  }
 
   await insertPostVersion(
     postId,
@@ -165,29 +249,7 @@ export async function createPost(actor: PostActor, data: CreatePostInput) {
     data.content_markdown
   );
 
-  const post = await db
-    .selectFrom("posts")
-    .innerJoin("users", "users.id", "posts.author_id")
-    .leftJoin("user_profiles", "user_profiles.user_id", "users.id")
-    .select([
-      "posts.id",
-      "posts.title",
-      "posts.banner_url",
-      "posts.content_markdown",
-      "posts.summary",
-      "posts.hashtags",
-      "posts.like_count",
-      "posts.published_at",
-      "posts.updated_at",
-      "posts.visibility",
-      "users.username",
-      "user_profiles.full_name",
-      "user_profiles.avatar_url",
-    ])
-    .where("posts.id", "=", postId)
-    .executeTakeFirstOrThrow();
-
-  return post;
+  return loadCreatedPost(postId);
 }
 
 export async function updatePost(
@@ -247,7 +309,7 @@ export async function updatePost(
   const bumpVersion = shouldCreatePostVersion(previous, nextPartial);
   const newVersion = bumpVersion ? post.current_version + 1 : post.current_version;
 
-  const { content_blocks, ...rest } = data;
+  const { content_blocks, client_request_id: _clientRequestId, dedupe_recent: _dedupeRecent, ...rest } = data;
   await db
     .updateTable("posts")
     .set({
@@ -279,7 +341,7 @@ export async function updatePost(
 
   await linkMediaToPost(db, id, data.banner_url, content_blocks, data.content_markdown);
 
-  if (post.published_at && post.visibility !== "private") {
+  if (post.published_at && activityPubDistribution(post.visibility).deliver) {
     try {
       const settings = await getInstanceSettings();
       if (settings.federation_enabled) {
@@ -316,13 +378,29 @@ export async function publishPost(actor: PostActor, id: string) {
   }
 
   const publishedAt = new Date();
-  await db
-    .updateTable("posts")
-    .set({ published_at: publishedAt, scheduled_at: null, updated_at: publishedAt })
-    .where("id", "=", id)
-    .execute();
+  const claimed = await db.transaction().execute(async (trx) =>
+    trx
+      .updateTable("posts")
+      .set({ published_at: publishedAt, scheduled_at: null, updated_at: publishedAt })
+      .where("id", "=", id)
+      .where("published_at", "is", null)
+      .returning("id")
+      .executeTakeFirst()
+  );
 
-  if (post.visibility !== "private") {
+  if (!claimed) {
+    const again = await db
+      .selectFrom("posts")
+      .select("published_at")
+      .where("id", "=", id)
+      .executeTakeFirst();
+    if (again?.published_at) {
+      return { id, message: "Post already published", published_at: again.published_at };
+    }
+    throw new PostServiceError("Post not found", 404);
+  }
+
+  if (activityPubDistribution(post.visibility).deliver) {
     try {
       const settings = await getInstanceSettings();
       if (settings.federation_enabled) {
@@ -466,7 +544,8 @@ export async function deletePost(actor: PostActor, id: string) {
   if (!post) throw new PostServiceError("Post not found", 404);
   assertCanEditPost(post.author_id, actor);
 
-  if (post.published_at && post.visibility !== "private" && post.ap_object_id) {
+  const deleteDistribution = activityPubDistribution(post.visibility);
+  if (post.published_at && deleteDistribution.deliver && post.ap_object_id) {
     try {
       const settings = await getInstanceSettings();
       if (settings.federation_enabled) {
@@ -477,7 +556,8 @@ export async function deletePost(actor: PostActor, id: string) {
           activityId,
           actorId,
           post.ap_object_id,
-          followersUrl
+          followersUrl,
+          deleteDistribution.visibility
         );
         await enqueueDeliveriesToFollowers(
           post.author_id,

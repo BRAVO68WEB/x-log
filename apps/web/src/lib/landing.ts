@@ -5,55 +5,38 @@ type LandingInstanceSummary = {
   } | null;
 };
 
-function resolveCandidateUrls({
-  selfOrigin,
-  includeSelfOrigin = true,
-}: {
-  selfOrigin?: string;
-  includeSelfOrigin?: boolean;
-} = {}) {
+/**
+ * Instance summary URLs. Only the configured API origin is fetched.
+ * The browser request origin is never a candidate (SSRF via Host).
+ */
+export function instanceApiCandidates(env?: {
+  BACKEND_API_URL?: string;
+  NEXT_PUBLIC_API_URL?: string;
+}): string[] {
+  const source = env ?? {
+    BACKEND_API_URL: process.env.BACKEND_API_URL,
+    NEXT_PUBLIC_API_URL: process.env.NEXT_PUBLIC_API_URL,
+  };
   const urls: string[] = [];
-  const normalizedSelfOrigin = selfOrigin?.replace(/\/$/, "");
+  const backendApiUrl = source.BACKEND_API_URL?.replace(/\/$/, "");
+  if (backendApiUrl) urls.push(`${backendApiUrl}/api/public/instance`);
 
-  const backendApiUrl = process.env.BACKEND_API_URL?.replace(/\/$/, "");
-  if (backendApiUrl) {
-    urls.push(`${backendApiUrl}/api/public/instance`);
-  }
-
-  const nextPublicApiUrl = process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "");
-  if (nextPublicApiUrl) {
+  const nextPublicApiUrl = source.NEXT_PUBLIC_API_URL?.replace(/\/$/, "");
+  if (nextPublicApiUrl && nextPublicApiUrl !== backendApiUrl) {
     urls.push(`${nextPublicApiUrl}/api/public/instance`);
   }
-
-  if (includeSelfOrigin && normalizedSelfOrigin) {
-    urls.push(`${normalizedSelfOrigin}/api/public/instance`);
-  }
-
-  return Array.from(new Set(urls)).filter((url) => {
-    if (!normalizedSelfOrigin) {
-      return true;
-    }
-
-    if (includeSelfOrigin) {
-      return true;
-    }
-
-    try {
-      return new URL(url).origin !== normalizedSelfOrigin;
-    } catch {
-      return true;
-    }
-  });
+  return urls;
 }
 
 export async function resolveLandingProfileFromInstance(
-  selfOrigin?: string,
-  options: { includeSelfOrigin?: boolean } = {}
+  _selfOrigin?: string,
+  _options: { includeSelfOrigin?: boolean } = {}
 ): Promise<string | null> {
-  const candidateUrls = resolveCandidateUrls({
-    selfOrigin,
-    includeSelfOrigin: options.includeSelfOrigin,
-  });
+  // The request origin is not a fetch target. Callers still pass it so the
+  // middleware signature stays stable.
+  void _selfOrigin;
+  void _options;
+  const candidateUrls = instanceApiCandidates();
 
   for (const url of candidateUrls) {
     const controller = new AbortController();

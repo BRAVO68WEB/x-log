@@ -11,6 +11,7 @@ import {
   BentoCardContent,
 } from "@/components/ui/bento-grid";
 import { withCsrf } from "@/lib/csrf";
+import { PageShell } from "@/components/layout/PageShell";
 
 type Notification = {
   id: string;
@@ -53,9 +54,9 @@ export default function NotificationsClient() {
 
   if (query.isLoading) {
     return (
-      <main className="min-h-screen flex items-center justify-center">
+      <PageShell variant="list" className="flex min-h-[50vh] items-center justify-center">
         <LoadingSpinner size="lg" />
-      </main>
+      </PageShell>
     );
   }
 
@@ -63,11 +64,11 @@ export default function NotificationsClient() {
   const unread = query.data?.unread_count || 0;
 
   return (
-    <main className="min-h-screen py-8 px-4">
-      <div className="max-w-2xl mx-auto space-y-6">
+    <PageShell variant="list">
+      <div className="mx-auto w-full space-y-6">
         <div className="flex items-center justify-between gap-4">
           <div>
-            <h1 className="text-4xl font-heading tracking-[-0.03em]">Notifications</h1>
+            <h1 className="type-h1">Notifications</h1>
             <p className="text-sm text-muted-foreground mt-1">
               {unread} unread · follows and likes
             </p>
@@ -137,6 +138,6 @@ export default function NotificationsClient() {
           </BentoCard>
         </BentoGrid>
       </div>
-    </main>
+    </PageShell>
   );
 }

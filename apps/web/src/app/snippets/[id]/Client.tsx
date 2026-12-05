@@ -11,6 +11,7 @@ import { snippetsApi, type SnippetItem, type SnippetVersion } from "@/lib/api";
 import { Copy, Check, X, Plus, ArrowLeft, GitFork } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import MonacoEditor from "@monaco-editor/react";
+import { PageShell } from "@/components/layout/PageShell";
 
 const LANGUAGES = [
   "javascript", "typescript", "python", "go", "rust", "java", "c", "cpp",
@@ -106,24 +107,24 @@ export default function SnippetDetailClient() {
 
   if (isLoading) {
     return (
-      <main className="min-h-screen py-8 px-4">
+      <PageShell variant="form">
         <div className="max-w-4xl mx-auto flex justify-center items-center min-h-[400px]">
           <LoadingSpinner size="lg" />
         </div>
-      </main>
+      </PageShell>
     );
   }
 
   if (!data?.snippet) {
     return (
-      <main className="min-h-screen py-8 px-4">
+      <PageShell variant="form">
         <div className="max-w-4xl mx-auto text-center">
           <h1 className="text-2xl font-heading">Snippet not found</h1>
           <Button variant="ghost" className="mt-4" onClick={() => router.push("/snippets")}>
             <ArrowLeft className="mr-2 h-4 w-4" /> Back to snippets
           </Button>
         </div>
-      </main>
+      </PageShell>
     );
   }
 
@@ -131,7 +132,7 @@ export default function SnippetDetailClient() {
   const isOwner = user?.id === snippet.user.id;
 
   return (
-    <main className="min-h-screen py-8 px-4">
+    <PageShell variant="form">
       <div className="max-w-4xl mx-auto">
         {/* Header */}
         <div className="flex items-center gap-4 mb-6">
@@ -323,6 +324,6 @@ export default function SnippetDetailClient() {
           </div>
         )}
       </div>
-    </main>
+    </PageShell>
   );
 }

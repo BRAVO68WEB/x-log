@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
 import { linksApi, type LinkItem } from "@/lib/api";
 import { Plus, Globe, ExternalLink, Eye } from "lucide-react";
+import { PageShell } from "@/components/layout/PageShell";
 
 export default function LinksListClient() {
   const { data, fetchNextPage, hasNextPage, isFetchingNextPage, isLoading } = useInfiniteQuery(
@@ -20,11 +21,11 @@ export default function LinksListClient() {
   const items = data?.pages.flatMap((page) => page.items) ?? [];
 
   return (
-    <main className="min-h-screen py-8 px-4">
+    <PageShell variant="list">
       <div className="max-w-3xl mx-auto">
         <div className="flex items-center justify-between mb-6">
           <div>
-            <h1 className="text-4xl font-normal tracking-[-0.03em] font-heading">Link Archive</h1>
+            <h1 className="type-h1">Link Archive</h1>
             <p className="text-muted-foreground mt-1">Curated links from the community</p>
           </div>
           <Link href="/links/new">
@@ -58,7 +59,7 @@ export default function LinksListClient() {
           </div>
         )}
       </div>
-    </main>
+    </PageShell>
   );
 }
 

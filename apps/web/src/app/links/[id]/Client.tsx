@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
 import { linksApi, type LinkItem } from "@/lib/api";
 import { ExternalLink, Archive, X, Plus, ArrowLeft, Trash2 } from "lucide-react";
+import { PageShell } from "@/components/layout/PageShell";
 
 export default function LinkDetailClient() {
   const router = useRouter();
@@ -81,24 +82,24 @@ export default function LinkDetailClient() {
 
   if (isLoading) {
     return (
-      <main className="min-h-screen py-8 px-4">
+      <PageShell variant="list">
         <div className="max-w-3xl mx-auto flex justify-center items-center min-h-[400px]">
           <LoadingSpinner size="lg" />
         </div>
-      </main>
+      </PageShell>
     );
   }
 
   if (!link) {
     return (
-      <main className="min-h-screen py-8 px-4">
+      <PageShell variant="list">
         <div className="max-w-3xl mx-auto text-center">
           <h1 className="text-2xl font-heading">Link not found</h1>
           <Button variant="ghost" className="mt-4" onClick={() => router.push("/links")}>
             <ArrowLeft className="mr-2 h-4 w-4" /> Back to links
           </Button>
         </div>
-      </main>
+      </PageShell>
     );
   }
 
@@ -106,10 +107,10 @@ export default function LinkDetailClient() {
 
   if (isEditing) {
     return (
-      <main className="min-h-screen py-8 px-4">
+      <PageShell variant="list">
         <div className="max-w-3xl mx-auto">
           <div className="flex items-center justify-between mb-8">
-            <h1 className="text-4xl font-normal tracking-[-0.03em] font-heading">Edit Link</h1>
+            <h1 className="type-h1">Edit Link</h1>
             <Button variant="ghost" onClick={() => setIsEditing(false)}>Cancel</Button>
           </div>
           {error && (
@@ -151,12 +152,12 @@ export default function LinkDetailClient() {
             </div>
           </form>
         </div>
-      </main>
+      </PageShell>
     );
   }
 
   return (
-    <main className="min-h-screen py-8 px-4">
+    <PageShell variant="list">
       <div className="max-w-3xl mx-auto">
         <div className="flex items-center gap-4 mb-8">
           <Button variant="ghost" size="sm" onClick={() => router.push("/links")}>
@@ -266,6 +267,6 @@ export default function LinkDetailClient() {
           </Button>
         </div>
       </div>
-    </main>
+    </PageShell>
   );
 }

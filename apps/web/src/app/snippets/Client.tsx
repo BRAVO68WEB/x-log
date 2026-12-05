@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
 import { snippetsApi, type SnippetItem } from "@/lib/api";
 import { Plus, Code, Eye, GitFork } from "lucide-react";
+import { PageShell } from "@/components/layout/PageShell";
 
 const LANGUAGES = [
   "all", "javascript", "typescript", "python", "go", "rust", "java", "c", "cpp",
@@ -40,11 +41,11 @@ export default function SnippetsListClient() {
   const items = data?.pages.flatMap((page) => page.items) ?? [];
 
   return (
-    <main className="min-h-screen py-8 px-4">
+    <PageShell variant="form">
       <div className="max-w-4xl mx-auto">
         <div className="flex items-center justify-between mb-6">
           <div>
-            <h1 className="text-4xl font-normal tracking-[-0.03em] font-heading">Snippets</h1>
+            <h1 className="type-h1">Snippets</h1>
             <p className="text-muted-foreground mt-1">Code snippets with syntax highlighting</p>
           </div>
           <Link href="/snippets/new">
@@ -101,7 +102,7 @@ export default function SnippetsListClient() {
           </div>
         )}
       </div>
-    </main>
+    </PageShell>
   );
 }
 

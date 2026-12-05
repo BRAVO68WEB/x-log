@@ -2,6 +2,23 @@ import { describe, expect, test } from "bun:test";
 import { checkRateLimit, clientIpFromProxy } from "./rate-limit";
 
 describe("clientIpFromProxy", () => {
+  test("ignores X-Real-IP because the limiter never reads it", () => {
+    expect(
+      clientIpFromProxy({
+        hops: 1,
+        socketAddress: "203.0.113.8",
+        forwardedFor: "9.9.9.9",
+      })
+    ).toBe("9.9.9.9");
+    expect(
+      clientIpFromProxy({
+        hops: 0,
+        socketAddress: "203.0.113.8",
+        forwardedFor: "9.9.9.9",
+      })
+    ).toBe("203.0.113.8");
+  });
+
   test("ignores forwarding headers when no proxy is trusted", () => {
     expect(
       clientIpFromProxy({

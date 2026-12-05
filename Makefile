@@ -89,7 +89,8 @@ setup:
 	@if [ ! -f infra/compose/.env ]; then \
 		echo "Creating .env file from .env.example..."; \
 		cp infra/compose/.env.example infra/compose/.env; \
-		echo "Please edit infra/compose/.env with your settings"; \
+		chmod 600 infra/compose/.env; \
+		echo "Edit infra/compose/.env and set POSTGRES_PASSWORD and REDIS_PASSWORD (openssl rand -hex 24)"; \
 	else \
 		echo ".env file already exists"; \
 	fi

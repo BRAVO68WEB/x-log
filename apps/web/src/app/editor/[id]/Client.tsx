@@ -6,6 +6,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { postsApi } from "@/lib/api";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
 import EditorClient from "../Client";
+import { PageShell } from "@/components/layout/PageShell";
 import { editorInitialContent } from "@/lib/post-content";
 
 export default function EditPostClient(props: { params: Promise<{ id: string }> }) {
@@ -20,36 +21,36 @@ export default function EditPostClient(props: { params: Promise<{ id: string }> 
 
   if (authLoading || isLoading) {
     return (
-      <main className="min-h-screen py-8 px-4">
+      <PageShell variant="write">
         <div className="max-w-4xl mx-auto flex justify-center items-center min-h-[400px]">
           <LoadingSpinner size="lg" />
         </div>
-      </main>
+      </PageShell>
     );
   }
 
   if (error || !post) {
     return (
-      <main className="min-h-screen py-8 px-4">
+      <PageShell variant="write">
         <div className="max-w-4xl mx-auto text-center py-16">
           <h1 className="text-2xl font-normal tracking-[-0.02em] mb-2">Post not found</h1>
           <p className="text-muted-foreground">
             {error instanceof Error ? error.message : "The post could not be loaded."}
           </p>
         </div>
-      </main>
+      </PageShell>
     );
   }
 
   // Check authorization: only author or admin can edit
   if (user && user.id !== post.author_id && user.role !== "admin") {
     return (
-      <main className="min-h-screen py-8 px-4">
+      <PageShell variant="write">
         <div className="max-w-4xl mx-auto text-center py-16">
           <h1 className="text-2xl font-normal tracking-[-0.02em] mb-2">Forbidden</h1>
           <p className="text-muted-foreground">You don&apos;t have permission to edit this post.</p>
         </div>
-      </main>
+      </PageShell>
     );
   }
 

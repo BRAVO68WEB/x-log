@@ -1,12 +1,7 @@
 import Redis from "ioredis";
 import { getEnv } from "@xlog/config";
 import { getDb } from "@xlog/db";
-import {
-  getActorUrlSync,
-  getFollowersUrlSync,
-  getPostUrlSync,
-  createDeleteActivity,
-} from "@xlog/ap";
+import { isDomainBlocked } from "./federation-blocks";
 
 const env = getEnv();
 let redis: Redis | null = null;
@@ -44,22 +39,37 @@ export async function enqueueDeliveriesToFollowers(
 
   const followers = await db
     .selectFrom("followers")
-    .select(["inbox_url"])
+    .select(["inbox_url", "delivery_paused"])
     .where("local_user_id", "=", userId)
     .where("approved", "=", true)
     .execute();
 
-  const uniqueInboxes = [...new Set(followers.map((f) => f.inbox_url))];
+  const uniqueInboxes = [
+    ...new Set(followers.filter((f) => !f.delivery_paused).map((f) => f.inbox_url)),
+  ];
+  const blockedByHost = new Map<string, boolean>();
 
   for (const inboxUrl of uniqueInboxes) {
+    let host = "";
     try {
-      const { isDomainBlocked } = await import("./federation-blocks");
-      if (await isDomainBlocked(inboxUrl)) {
-        console.warn(`[federation] skip delivery to blocked domain inbox=${inboxUrl}`);
-        continue;
-      }
+      host = new URL(inboxUrl).hostname.toLowerCase();
     } catch {
-      /* ignore blocklist errors */
+      console.warn(`[federation] skip delivery with invalid inbox=${inboxUrl}`);
+      continue;
+    }
+    let blocked = blockedByHost.get(host);
+    if (blocked === undefined) {
+      try {
+        blocked = await isDomainBlocked(inboxUrl);
+      } catch (err) {
+        console.error("[federation] blocklist check failed; skipping inbox", err);
+        blocked = true;
+      }
+      blockedByHost.set(host, blocked);
+    }
+    if (blocked) {
+      console.warn(`[federation] skip delivery to blocked domain inbox=${inboxUrl}`);
+      continue;
     }
 
     await enqueueDelivery({

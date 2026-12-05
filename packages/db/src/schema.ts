@@ -121,6 +121,8 @@ export interface PostsTable {
   thread_position: number | null;
   /** Monotonic content revision (see post_versions) */
   current_version: ColumnType<number, number | undefined, number>;
+  /** Optional MCP idempotency key, unique per author when set */
+  client_request_id: ColumnType<string | null, string | null | undefined, string | null>;
 }
 
 export interface PostVersionsTable {
@@ -174,6 +176,10 @@ export interface FollowersTable {
   remote_domain: string | null;
   approved: boolean; // default true
   created_at: ColumnType<Date, never, never>;
+  /** When true, outbound delivery to this inbox is not retried. */
+  delivery_paused: ColumnType<boolean, boolean | undefined, boolean>;
+  delivery_paused_at: ColumnType<Date | null, Date | null | undefined, Date | null>;
+  delivery_paused_reason: ColumnType<string | null, string | null | undefined, string | null>;
 }
 
 export interface DeliveriesTable {
@@ -187,6 +193,8 @@ export interface DeliveriesTable {
   user_id: string | null;
   post_id: string | null;
   activity_json: ColumnType<Record<string, unknown> | null, unknown, unknown>;
+  /** Compare-and-swap token so two workers cannot both send one row. */
+  claim_token: ColumnType<string | null, string | null | undefined, string | null>;
 }
 
 /** Domains blocked from federation (inbox + outbound) */

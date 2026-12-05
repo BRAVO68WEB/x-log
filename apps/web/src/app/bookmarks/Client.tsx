@@ -11,6 +11,7 @@ import { LoadingSpinner } from "@/components/LoadingSpinner";
 import { bookmarksApi, type BookmarkItem } from "@/lib/api";
 import { Bookmark, Plus, Trash2 } from "lucide-react";
 import { useMutation, useQueryClient } from "react-query";
+import { PageShell } from "@/components/layout/PageShell";
 
 export default function BookmarksListClient() {
   const queryClient = useQueryClient();
@@ -43,20 +44,20 @@ export default function BookmarksListClient() {
 
   if (isLoading) {
     return (
-      <main className="min-h-screen py-8 px-4">
+      <PageShell variant="list">
         <div className="max-w-3xl mx-auto flex justify-center items-center min-h-[400px]">
           <LoadingSpinner size="lg" />
         </div>
-      </main>
+      </PageShell>
     );
   }
 
   return (
-    <main className="min-h-screen py-8 px-4">
+    <PageShell variant="list">
       <div className="max-w-3xl mx-auto">
         <div className="flex items-center justify-between mb-8">
           <div>
-            <h1 className="text-4xl font-normal tracking-[-0.03em] font-heading">
+            <h1 className="type-h1">
               Bookmarks
             </h1>
             <p className="text-muted-foreground mt-2">
@@ -115,7 +116,7 @@ export default function BookmarksListClient() {
           </div>
         )}
       </div>
-    </main>
+    </PageShell>
   );
 }
 
