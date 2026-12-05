@@ -20,7 +20,7 @@ import {
   requireAuth,
   revokeSession,
 } from "../middleware/session";
-import { getOIDCClient } from "@xlog/libs";
+import { createPkcePair, getOIDCClient } from "@xlog/libs";
 import { getEnv } from "@xlog/config";
 import { safeAppPath } from "../lib/app-path";
 import { clearOidcStateCookie, readOidcStateCookie, setOidcStateCookie } from "../lib/oidc-state";
@@ -338,8 +338,9 @@ authRoutes.get(
     const oidcClient = getOIDCClient();
     const state = crypto.randomUUID();
     const nonce = crypto.randomUUID();
-    setOidcStateCookie(c, state, nonce);
-    const authUrl = await oidcClient.getAuthorizationUrl(state, nonce);
+    const pkce = createPkcePair();
+    setOidcStateCookie(c, state, nonce, pkce.verifier);
+    const authUrl = await oidcClient.getAuthorizationUrl(state, nonce, pkce.challenge);
 
     return c.json({ auth_url: authUrl });
   }
@@ -449,16 +450,20 @@ authRoutes.get(
     }
 
     try {
-      const userInfo = await oidcClient.completeFlow(code, bound.nonce);
+      const userInfo = await oidcClient.completeFlow(code, bound.nonce, bound.verifier);
       const providerAccountId = userInfo.sub;
-      const email = userInfo.email;
-      const provider = new URL(env.OIDC_DISCOVERY_URL).hostname; // Use hostname as provider identifier
+      const email = typeof userInfo.email === "string" ? userInfo.email : undefined;
+      const discoveryHost = new URL(env.OIDC_DISCOVERY_URL).hostname;
+      const issuer = typeof userInfo.iss === "string" && userInfo.iss ? userInfo.iss : "";
+      // Account key is the verified issuer + sub. Hostname remains so older rows still match.
+      const provider = issuer || discoveryHost;
+      const providerKeys = [...new Set([provider, discoveryHost].filter(Boolean))];
 
       // Check if OIDC account is already linked
       const existingOIDCAccount = await db
         .selectFrom("oidc_accounts")
         .selectAll()
-        .where("provider", "=", provider)
+        .where("provider", "in", providerKeys)
         .where("provider_account_id", "=", providerAccountId)
         .executeTakeFirst();
 

@@ -1,5 +1,46 @@
+import { createHash, randomBytes } from "crypto";
 import { assertPublicUrl, getEnv, safeFetch, UnsafeUrlError } from "@xlog/config";
 import { createRemoteJWKSet, jwtVerify } from "jose";
+
+/** Append the discovery path once. Issuer URLs that already include it stay as-is. */
+export function openidDiscoveryUrl(configured: string): string {
+  const trimmed = configured.replace(/\/$/, "");
+  if (trimmed.endsWith("/.well-known/openid-configuration")) return trimmed;
+  return `${trimmed}/.well-known/openid-configuration`;
+}
+
+export function createPkcePair(): { verifier: string; challenge: string } {
+  const verifier = randomBytes(32).toString("base64url");
+  const challenge = createHash("sha256").update(verifier).digest("base64url");
+  return { verifier, challenge };
+}
+
+/**
+ * `sub`, `iss`, and `email_verified` come only from the ID token.
+ * Userinfo may fill name and picture, but it cannot replace the account key
+ * or mark an email verified.
+ */
+export function mergeVerifiedOidcProfile(idToken: OIDCUserInfo, userinfo: OIDCUserInfo): OIDCUserInfo {
+  const iss = typeof idToken.iss === "string" ? idToken.iss : undefined;
+  const emailVerified = idToken.email_verified === true;
+  const email =
+    typeof idToken.email === "string"
+      ? idToken.email
+      : emailVerified && typeof userinfo.email === "string"
+        ? userinfo.email
+        : undefined;
+  return {
+    ...userinfo,
+    ...idToken,
+    sub: idToken.sub,
+    iss,
+    email,
+    email_verified: emailVerified,
+    name: idToken.name || userinfo.name,
+    preferred_username: idToken.preferred_username || userinfo.preferred_username,
+    picture: idToken.picture || userinfo.picture,
+  };
+}
 
 export interface OIDCDiscoveryDocument {
   issuer: string;
@@ -20,6 +61,7 @@ export interface OIDCTokenResponse {
 
 export interface OIDCUserInfo {
   sub: string;
+  iss?: string;
   email?: string;
   email_verified?: boolean;
   name?: string;
@@ -82,10 +124,7 @@ export class OIDCClient {
       return this.discovery;
     }
 
-    const configured = this.config.discoveryUrl.replace(/\/$/, "");
-    const discoveryUrl = configured.endsWith("/.well-known/openid-configuration")
-      ? configured
-      : `${configured}/.well-known/openid-configuration`;
+    const discoveryUrl = openidDiscoveryUrl(this.config.discoveryUrl);
     try {
       const response = await safeFetch(discoveryUrl, {
         allowPrivate: this.allowPrivateIdp(),
@@ -108,7 +147,7 @@ export class OIDCClient {
   /**
    * Generate authorization URL for OIDC login
    */
-  async getAuthorizationUrl(state: string, nonce?: string): Promise<string> {
+  async getAuthorizationUrl(state: string, nonce?: string, codeChallenge?: string): Promise<string> {
     const discovery = await this.getDiscovery();
     const params = new URLSearchParams({
       client_id: this.config.clientId,
@@ -121,6 +160,10 @@ export class OIDCClient {
     if (nonce) {
       params.append("nonce", nonce);
     }
+    if (codeChallenge) {
+      params.append("code_challenge", codeChallenge);
+      params.append("code_challenge_method", "S256");
+    }
 
     return `${discovery.authorization_endpoint}?${params.toString()}`;
   }
@@ -128,7 +171,7 @@ export class OIDCClient {
   /**
    * Exchange authorization code for tokens
    */
-  async exchangeCode(code: string): Promise<OIDCTokenResponse> {
+  async exchangeCode(code: string, codeVerifier?: string): Promise<OIDCTokenResponse> {
     const discovery = await this.getDiscovery();
 
     const params = new URLSearchParams({
@@ -138,6 +181,7 @@ export class OIDCClient {
       client_id: this.config.clientId,
       client_secret: this.config.clientSecret,
     });
+    if (codeVerifier) params.set("code_verifier", codeVerifier);
 
     try {
       const response = await safeFetch(discovery.token_endpoint, {
@@ -179,6 +223,7 @@ export class OIDCClient {
       const { payload } = await jwtVerify(idToken, this.jwks, {
         issuer: discovery.issuer,
         audience: this.config.clientId,
+        clockTolerance: 60,
       });
 
       if (expectedNonce) {
@@ -227,12 +272,11 @@ export class OIDCClient {
   /**
    * Complete OIDC flow: exchange code and get user info
    */
-  async completeFlow(code: string, expectedNonce: string): Promise<OIDCUserInfo> {
-    const tokens = await this.exchangeCode(code);
+  async completeFlow(code: string, expectedNonce: string, codeVerifier?: string): Promise<OIDCUserInfo> {
+    const tokens = await this.exchangeCode(code, codeVerifier);
     const userInfo = await this.verifyIdToken(tokens.id_token, expectedNonce);
-
     const additionalInfo = await this.getUserInfo(tokens.access_token);
-    return { ...userInfo, ...additionalInfo };
+    return mergeVerifiedOidcProfile(userInfo, additionalInfo);
   }
 }
 

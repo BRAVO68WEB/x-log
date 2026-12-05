@@ -1,6 +1,13 @@
-import { Hono } from "hono";
+import { Hono, type Context } from "hono";
 import { getDb, getInstanceSettings, getPrimaryUser } from "@xlog/db";
 import { getActorUrlSync } from "@xlog/ap";
+import { mcpOauthConfigFromEnv, protectedResourceMetadata } from "@xlog/libs";
+
+function oauthProtectedResource(c: Context) {
+  const config = mcpOauthConfigFromEnv();
+  if (!config) return c.json({ error: "Not found" }, 404);
+  return c.json(protectedResourceMetadata(config));
+}
 
 export const wellKnownRoutes = new Hono();
 
@@ -322,3 +329,7 @@ wellKnownRoutes.get("/.well-known/nostr.json", async (c) => {
     }
   );
 });
+
+// RFC 9728 protected-resource metadata. No dynamic client registration.
+wellKnownRoutes.get("/.well-known/oauth-protected-resource", (c) => oauthProtectedResource(c));
+wellKnownRoutes.get("/.well-known/oauth-protected-resource/mcp", (c) => oauthProtectedResource(c));

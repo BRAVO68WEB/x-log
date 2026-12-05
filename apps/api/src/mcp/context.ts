@@ -7,9 +7,14 @@ export type McpActor = {
   role?: string;
 };
 
+export type McpAuthType = "instance" | "user_key" | "oauth";
+
 export type McpToolContext = {
   actor: McpActor;
   apiKey: string;
+  authType: McpAuthType;
+  /** API key scopes (`read` / `write` / `read_write`) or OAuth scopes (`mcp:read` / `mcp:write`). */
+  scopes: string[];
 };
 
 /**

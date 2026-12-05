@@ -1,10 +1,19 @@
 import { timingSafeEqual } from "crypto";
 import { Context, Next } from "hono";
+import { getDb } from "@xlog/db";
+import {
+  looksLikeJwt,
+  mcpOauthConfigFromEnv,
+  resourceMetadataUrlFromResource,
+  verifyMcpAccessToken,
+  wwwAuthenticate,
+} from "@xlog/libs";
 import {
   getMcpApiKey,
   isMcpEnabled,
   resolveMcpActor,
   type McpActor,
+  type McpAuthType,
 } from "../mcp/context";
 
 function instanceKeyMatches(provided: string, expected: string): boolean {
@@ -17,12 +26,33 @@ function instanceKeyMatches(provided: string, expected: string): boolean {
 export interface MCPAuthContext {
   apiKey: string;
   actor: McpActor;
+  authType: McpAuthType;
+  scopes: string[];
 }
 
 declare module "hono" {
   interface ContextVariableMap {
     mcpAuth?: MCPAuthContext;
   }
+}
+
+export function mcpResourceMetadataUrl(): string {
+  const config = mcpOauthConfigFromEnv();
+  if (!config) return "/.well-known/oauth-protected-resource/mcp";
+  return resourceMetadataUrlFromResource(config.resource);
+}
+
+export function mcpChallengeHeader(opts: {
+  error: "invalid_token" | "insufficient_scope" | "invalid_request";
+  description: string;
+  scope?: string;
+}): string {
+  return wwwAuthenticate({
+    metadataUrl: mcpResourceMetadataUrl(),
+    error: opts.error,
+    description: opts.description,
+    scope: opts.scope ?? "mcp:read mcp:write",
+  });
 }
 
 function unauthorized(c: Context, data: string) {
@@ -36,16 +66,37 @@ function unauthorized(c: Context, data: string) {
       },
       id: null,
     },
-    401
+    401,
+    { "WWW-Authenticate": mcpChallengeHeader({ error: "invalid_token", description: data }) }
+  );
+}
+
+function forbidden(c: Context, message: string, description: string) {
+  return c.json(
+    {
+      jsonrpc: "2.0",
+      error: {
+        code: -32003,
+        message,
+        data: description,
+      },
+      id: null,
+    },
+    403,
+    {
+      "WWW-Authenticate": mcpChallengeHeader({
+        error: "invalid_token",
+        description,
+      }),
+    }
   );
 }
 
 /**
- * MCP Authentication Middleware
- * Accepts Authorization: Bearer <key> where key is either:
- * - instance MCP_API_KEY (acts as primary / MCP_ACTOR_USERNAME)
- * - per-user key (xlog_mcp_…) acting as that user only
- * Legacy header: Authorization: mcp-key <key>
+ * MCP Authentication Middleware.
+ * Bearer token is an instance key, a per-user `xlog_mcp_` key, or (when
+ * MCP_OAUTH_ISSUER and MCP_OAUTH_RESOURCE are set) an OIDC access token.
+ * SESSION_SECRET is never an MCP credential.
  */
 export async function mcpAuthMiddleware(c: Context, next: Next) {
   if (!isMcpEnabled()) {
@@ -64,13 +115,11 @@ export async function mcpAuthMiddleware(c: Context, next: Next) {
   if (!apiKey) {
     return unauthorized(
       c,
-      "API key required. Provide Authorization: Bearer <key> (instance MCP_API_KEY or user MCP key)"
+      "API key required. Provide Authorization: Bearer <key> (instance MCP_API_KEY, user MCP key, or OAuth access token)"
     );
   }
 
   const instanceKey = getMcpApiKey();
-
-  // 1) Instance key → primary / MCP_ACTOR_USERNAME
   if (instanceKey && instanceKeyMatches(apiKey, instanceKey)) {
     const actor = await resolveMcpActor();
     if (!actor) {
@@ -87,25 +136,79 @@ export async function mcpAuthMiddleware(c: Context, next: Next) {
         503
       );
     }
-    c.set("mcpAuth", { apiKey, actor });
+    c.set("mcpAuth", { apiKey, actor, authType: "instance", scopes: ["read_write"] });
     await next();
     return;
   }
 
-  // 2) Per-user MCP key → that user only
-  try {
-    const { resolveActorFromUserKey } = await import("../lib/mcp-keys");
-    const resolved = await resolveActorFromUserKey(apiKey);
-    if (resolved) {
-      c.set("mcpAuth", { apiKey, actor: resolved.actor });
-      await next();
-      return;
+  if (apiKey.startsWith("xlog_mcp_")) {
+    try {
+      const { resolveActorFromUserKey } = await import("../lib/mcp-keys");
+      const resolved = await resolveActorFromUserKey(apiKey);
+      if (resolved) {
+        c.set("mcpAuth", {
+          apiKey,
+          actor: resolved.actor,
+          authType: "user_key",
+          scopes: [resolved.scopes],
+        });
+        await next();
+        return;
+      }
+    } catch (err) {
+      console.warn("[MCP Auth] user key lookup failed:", err);
     }
-  } catch (err) {
-    console.warn("[MCP Auth] user key lookup failed:", err);
+    return unauthorized(c, "Invalid API key");
+  }
+
+  const oauth = mcpOauthConfigFromEnv();
+  if (oauth && looksLikeJwt(apiKey)) {
+    let claims;
+    try {
+      claims = await verifyMcpAccessToken(apiKey, oauth);
+    } catch (err) {
+      const description = err instanceof Error ? err.message : "invalid token";
+      return unauthorized(c, description);
+    }
+    const actor = await actorForOauthSubject(claims.iss, claims.sub);
+    if (!actor) {
+      return forbidden(
+        c,
+        "Forbidden",
+        "OIDC subject is not linked to a local user"
+      );
+    }
+    c.set("mcpAuth", {
+      apiKey: "oauth",
+      actor,
+      authType: "oauth",
+      scopes: claims.scopes,
+    });
+    await next();
+    return;
   }
 
   return unauthorized(c, "Invalid API key");
+}
+
+async function actorForOauthSubject(issuer: string, sub: string): Promise<McpActor | null> {
+  let host = "";
+  try {
+    host = new URL(issuer).hostname;
+  } catch {
+    host = "";
+  }
+  const providers = [...new Set([issuer, host].filter(Boolean))];
+  const db = getDb();
+  const row = await db
+    .selectFrom("oidc_accounts")
+    .innerJoin("users", "users.id", "oidc_accounts.user_id")
+    .select(["users.id", "users.username", "users.role", "users.is_active"])
+    .where("oidc_accounts.provider_account_id", "=", sub)
+    .where("oidc_accounts.provider", "in", providers)
+    .executeTakeFirst();
+  if (!row || row.is_active === false) return null;
+  return { id: row.id, username: row.username, role: row.role };
 }
 
 export async function requireMCPAuth(c: Context, next: Next) {

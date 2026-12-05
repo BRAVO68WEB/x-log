@@ -8,7 +8,9 @@ import { handleStatelessMcp } from "./streamable";
 
 const auth = {
   apiKey: "test-key-0123456789",
-  actor: { id: "1", username: "tester", role: "admin" },
+  actor: { id: "1", username: "tester", role: "admin" as const },
+  authType: "instance" as const,
+  scopes: ["read_write"],
 };
 
 function initializeRequest(): Request {

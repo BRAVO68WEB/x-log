@@ -7,7 +7,9 @@ import {
   deletePost,
   PostServiceError,
 } from "../services/posts";
+import { isOpenRegistrationsEnabled } from "../lib/registration";
 import type { McpToolContext } from "./context";
+import { mcpToolScopeDecision } from "./access";
 
 export type McpContentResult = {
   content: Array<{ type: "text"; text: string }>;
@@ -62,8 +64,13 @@ const CreatePostSchema = z.object({
   content_markdown: z.string().min(1),
   summary: z.string().optional(),
   hashtags: z.array(z.string().regex(/^[a-z0-9_]{1,64}$/i)).max(20).optional().default([]),
-  visibility: z.enum(["public", "unlisted", "private"]).optional().default("public"),
+  /** Omitted means a private draft. Public federation requires visibility public and publish. */
+  visibility: z.enum(["public", "unlisted", "private"]).optional(),
   banner_url: z.string().url().optional(),
+  content_blocks: z.record(z.string(), z.unknown()).optional(),
+  /** Retries with the same key return the original post instead of a second draft. */
+  client_request_id: z.string().min(8).max(128).optional(),
+  publish: z.boolean().optional(),
 });
 
 const UpdatePostSchema = z.object({
@@ -74,7 +81,15 @@ const UpdatePostSchema = z.object({
   hashtags: z.array(z.string().regex(/^[a-z0-9_]{1,64}$/i)).max(20).optional(),
   visibility: z.enum(["public", "unlisted", "private"]).optional(),
   banner_url: z.string().url().optional().nullable(),
+  content_blocks: z.record(z.string(), z.unknown()).optional(),
 });
+
+export function markdownToContentBlocks(markdown: string): Record<string, unknown> {
+  return {
+    type: "doc",
+    content: [{ type: "paragraph", content: [{ type: "text", text: markdown }] }],
+  };
+}
 
 const IdSchema = z.object({
   id: z.string().min(1),
@@ -387,6 +402,7 @@ export const MCP_TOOLS: McpToolDefinition[] = [
     inputZod: z.object({}),
     handler: async () => {
       const settings = await getInstanceSettings();
+      const openRegistrations = await isOpenRegistrationsEnabled();
       const db = getDb();
       const stats = await db
         .selectFrom("users")
@@ -402,7 +418,7 @@ export const MCP_TOOLS: McpToolDefinition[] = [
         instance_name: settings.instance_name,
         instance_domain: settings.instance_domain,
         instance_description: settings.instance_description,
-        open_registrations: false,
+        open_registrations: openRegistrations,
         federation_enabled: settings.federation_enabled,
         stats: {
           users: Number(stats?.user_count || 0),
@@ -412,24 +428,75 @@ export const MCP_TOOLS: McpToolDefinition[] = [
     },
   },
   {
+    name: "list_drafts",
+    description: "List the current user's unpublished drafts.",
+    inputSchema: {},
+    inputZod: z.object({
+      limit: z.number().int().min(1).max(100).optional(),
+    }),
+    handler: async (raw, ctx) => {
+      const limit = z.object({ limit: z.number().int().min(1).max(100).optional() }).parse(raw ?? {}).limit ?? 50;
+      const db = getDb();
+      const rows = await db
+        .selectFrom("posts")
+        .select(["id", "title", "summary", "visibility", "updated_at", "hashtags"])
+        .where("author_id", "=", ctx.actor.id)
+        .where("published_at", "is", null)
+        .orderBy("updated_at", "desc")
+        .limit(limit)
+        .execute();
+      return textResult({
+        drafts: rows.map((row) => ({
+          id: row.id,
+          title: row.title,
+          summary: row.summary,
+          visibility: row.visibility,
+          updated_at: row.updated_at.toISOString(),
+          hashtags: row.hashtags,
+        })),
+      });
+    },
+  },
+  {
     name: "create_post",
     description:
-      "Create a draft post as the MCP actor. Use publish_post to publish and federate.",
+      "Create a draft post as the MCP actor. Unpublished and private unless visibility and publish are set. Use publish_post to publish.",
     inputSchema: {},
     inputZod: CreatePostSchema,
     handler: async (raw, ctx) => {
       try {
         const data = CreatePostSchema.parse(raw);
-        const post = await createPost(ctx.actor, data);
+        const blocks =
+          data.content_blocks && typeof data.content_blocks === "object"
+            ? data.content_blocks
+            : markdownToContentBlocks(data.content_markdown);
+        const post = await createPost(ctx.actor, {
+          title: data.title,
+          content_markdown: data.content_markdown,
+          summary: data.summary,
+          hashtags: data.hashtags,
+          visibility: data.visibility ?? "private",
+          banner_url: data.banner_url,
+          content_blocks: blocks,
+          client_request_id: data.client_request_id,
+          dedupe_recent: !data.client_request_id,
+        });
+        let publishedAt = post.published_at;
+        let message = "Draft created";
+        if (data.publish && !post.published_at) {
+          const published = await publishPost(ctx.actor, post.id);
+          publishedAt = published.published_at;
+          message = "Post published";
+        }
         return textResult({
           id: post.id,
           title: post.title,
           summary: post.summary,
           hashtags: post.hashtags,
           visibility: post.visibility,
-          published_at: post.published_at?.toISOString() ?? null,
+          published_at: publishedAt instanceof Date ? publishedAt.toISOString() : publishedAt ?? null,
           author: { username: post.username },
-          message: "Draft created",
+          message,
         });
       } catch (err) {
         if (err instanceof z.ZodError) return errorResult(err.message);
@@ -445,8 +512,18 @@ export const MCP_TOOLS: McpToolDefinition[] = [
     inputZod: UpdatePostSchema,
     handler: async (raw, ctx) => {
       try {
-        const { id, ...data } = UpdatePostSchema.parse(raw);
-        const result = await updatePost(ctx.actor, id, data);
+        const { id, content_blocks, content_markdown, ...data } = UpdatePostSchema.parse(raw);
+        const blocks =
+          content_blocks && typeof content_blocks === "object"
+            ? content_blocks
+            : content_markdown
+              ? markdownToContentBlocks(content_markdown)
+              : undefined;
+        const result = await updatePost(ctx.actor, id, {
+          ...data,
+          content_markdown,
+          ...(blocks ? { content_blocks: blocks } : {}),
+        });
         return textResult(result);
       } catch (err) {
         if (err instanceof z.ZodError) return errorResult(err.message);
@@ -518,6 +595,14 @@ export async function callMcpTool(
   const tool = MCP_TOOLS.find((t) => t.name === name);
   if (!tool) {
     return errorResult(`Unknown tool: ${name}`);
+  }
+  const decision = mcpToolScopeDecision(name, ctx);
+  if (!decision.ok) {
+    if ("unknown" in decision) return errorResult(`Unknown tool: ${name}`);
+    return textResult(
+      { error: "insufficient_scope", required: decision.required, tool: name },
+      true
+    );
   }
 
   const { withSpan } = await import("../lib/tracing");

@@ -6,7 +6,7 @@ import { getEnv } from "@xlog/config";
 const COOKIE = "xlog_oidc";
 const MAX_AGE = 60 * 10;
 
-type OidcStatePayload = { state: string; nonce: string; exp: number };
+type OidcStatePayload = { state: string; nonce: string; verifier: string; exp: number };
 
 function signPayload(payload: OidcStatePayload): string {
   const body = Buffer.from(JSON.stringify(payload)).toString("base64url");
@@ -25,7 +25,9 @@ function readPayload(token: string): OidcStatePayload | null {
   if (a.length !== b.length || !timingSafeEqual(a, b)) return null;
   try {
     const payload = JSON.parse(Buffer.from(body, "base64url").toString("utf8")) as OidcStatePayload;
-    if (!payload.state || !payload.nonce || typeof payload.exp !== "number") return null;
+    if (!payload.state || !payload.nonce || !payload.verifier || typeof payload.exp !== "number") {
+      return null;
+    }
     if (payload.exp < Math.floor(Date.now() / 1000)) return null;
     return payload;
   } catch {
@@ -33,9 +35,9 @@ function readPayload(token: string): OidcStatePayload | null {
   }
 }
 
-export function setOidcStateCookie(c: Context, state: string, nonce: string) {
+export function setOidcStateCookie(c: Context, state: string, nonce: string, verifier: string) {
   const exp = Math.floor(Date.now() / 1000) + MAX_AGE;
-  setCookie(c, COOKIE, signPayload({ state, nonce, exp }), {
+  setCookie(c, COOKIE, signPayload({ state, nonce, verifier, exp }), {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "Lax",
