@@ -12,6 +12,8 @@
   }
   body {
     @apply bg-background text-foreground;
+    /* Keeps fixed -z-10 fields above the page fill and under in-flow content. */
+    isolation: isolate;
     letter-spacing: 0;
     overflow-x: clip;
     /* iOS safe areas for notched devices */
@@ -36,6 +38,67 @@
   /* Keep theme picker hover neutral even when a palette has vivid action colors. */
   .theme-choice:not(.bg-primary\/10):hover {
     background-color: color-mix(in oklab, hsl(var(--foreground)) 8%, hsl(var(--card)));
+  }
+
+  .type-display {
+    @apply font-heading text-5xl font-normal leading-tight tracking-[-0.04em];
+  }
+  .type-h1 {
+    @apply font-heading text-4xl font-normal leading-tight tracking-[-0.03em];
+  }
+  .type-h2 {
+    @apply font-heading text-2xl font-normal leading-tight tracking-[-0.02em];
+  }
+  .type-kicker {
+    @apply text-xs font-medium uppercase leading-snug tracking-[0.08em] text-muted-foreground;
+  }
+  .type-body {
+    @apply text-base font-normal leading-relaxed;
+  }
+  .type-meta {
+    @apply text-sm font-normal leading-normal text-muted-foreground;
+  }
+  .type-mono {
+    @apply font-mono text-sm font-normal leading-normal;
+  }
+
+  .bento-enter {
+    animation-name: bento-enter;
+    animation-duration: var(--duration-enter);
+    animation-timing-function: var(--ease-out);
+    animation-fill-mode: both;
+  }
+}
+
+@keyframes bento-enter {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes geo-drift {
+  to {
+    stroke-dashoffset: -240;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .geo-lines-motion .geo-dash {
+    stroke-dasharray: 10 14;
+    animation: geo-drift 32s linear infinite;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .bento-enter,
+  .geo-lines-motion .geo-dash {
+    animation: none;
   }
 }
 
