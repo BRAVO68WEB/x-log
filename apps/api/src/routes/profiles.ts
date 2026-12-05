@@ -93,12 +93,14 @@ profilesRoutes.get(
               z.object({
                 items: z.array(
                   z.object({
+                    id: z.string(),
                     remote_actor: z.string(),
                     remote_username: z.string().nullable(),
                     remote_domain: z.string().nullable(),
                     handle: z.string(),
                     inbox_url: z.string(),
                     approved: z.boolean(),
+                    delivery_paused: z.boolean(),
                     created_at: z.string(),
                   })
                 ),
@@ -126,11 +128,13 @@ profilesRoutes.get(
     const rows = await db
       .selectFrom("followers")
       .select([
+        "id",
         "remote_actor",
         "remote_username",
         "remote_domain",
         "inbox_url",
         "approved",
+        "delivery_paused",
         "created_at",
       ])
       .where("local_user_id", "=", user.id)
@@ -143,16 +147,71 @@ profilesRoutes.get(
         const domain = r.remote_domain || new URL(r.remote_actor).hostname;
         const name = r.remote_username || r.remote_actor.split("/").pop() || "unknown";
         return {
+          id: r.id,
           remote_actor: r.remote_actor,
           remote_username: r.remote_username,
           remote_domain: r.remote_domain,
           handle: `@${name}@${domain}`,
           inbox_url: r.inbox_url,
           approved: r.approved,
+          delivery_paused: r.delivery_paused,
           created_at: r.created_at.toISOString(),
         };
       }),
     });
+  }
+);
+
+profilesRoutes.patch(
+  "/:username/followers/:id",
+  requireAuth,
+  describeRoute({
+    description: "Pause or resume outbound delivery to one follower inbox",
+    tags: ["profiles"],
+    responses: {
+      200: { description: "Updated" },
+      401: { description: "Unauthorized" },
+      403: { description: "Forbidden" },
+      404: { description: "Follower not found" },
+    },
+  }),
+  validator("param", z.object({ username: z.string(), id: z.string().uuid() })),
+  validator(
+    "json",
+    z.object({
+      delivery_paused: z.boolean(),
+      reason: z.string().max(200).optional(),
+    })
+  ),
+  async (c) => {
+    const sessionUser = c.get("user");
+    if (!sessionUser) return c.json({ error: "Unauthorized" }, 401);
+    const { username, id } = c.req.valid("param");
+    const body = c.req.valid("json");
+    const db = getDb();
+    const owner = await db
+      .selectFrom("users")
+      .select(["id"])
+      .where("username", "=", username)
+      .executeTakeFirst();
+    if (!owner) return c.json({ error: "User not found" }, 404);
+    if (owner.id !== sessionUser.id && sessionUser.role !== "admin") {
+      return c.json({ error: "Forbidden" }, 403);
+    }
+    const now = new Date();
+    const updated = await db
+      .updateTable("followers")
+      .set({
+        delivery_paused: body.delivery_paused,
+        delivery_paused_at: body.delivery_paused ? now : null,
+        delivery_paused_reason: body.delivery_paused ? body.reason || "manual" : null,
+      })
+      .where("id", "=", id)
+      .where("local_user_id", "=", owner.id)
+      .returning(["id", "delivery_paused"])
+      .executeTakeFirst();
+    if (!updated) return c.json({ error: "Follower not found" }, 404);
+    return c.json({ id: updated.id, delivery_paused: updated.delivery_paused });
   }
 );
 

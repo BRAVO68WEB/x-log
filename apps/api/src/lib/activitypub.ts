@@ -80,6 +80,10 @@ export async function followRemoteActor({
   localUser: { id: string; username: string };
   remote: string;
 }): Promise<{ actor: string; inbox_url: string; accepted: boolean }> {
+  const { isDomainBlocked } = await import("./federation-blocks");
+  if (await isDomainBlocked(remote)) {
+    throw new Error("Remote domain is blocked");
+  }
   const remoteActorUrl = await resolveActorUrl(remote);
   const { inbox, sharedInbox } = await fetchRemoteActor(remoteActorUrl, {
     signerUserId: localUser.id,

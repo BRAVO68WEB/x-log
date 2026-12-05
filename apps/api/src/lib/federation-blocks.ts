@@ -35,8 +35,9 @@ export async function isDomainBlocked(domainOrUrl: string): Promise<boolean> {
       .where("domain", "=", host)
       .executeTakeFirst();
     return Boolean(row);
-  } catch {
-    return false;
+  } catch (err) {
+    console.error("[federation] blocklist lookup failed; denying", err);
+    return true;
   }
 }
 
