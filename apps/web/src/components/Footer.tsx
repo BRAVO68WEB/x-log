@@ -1,18 +1,30 @@
 "use client";
 
-import { BrandMark } from "@/components/brand/BrandMark";
-import { Separator } from "@/components/ui/separator";
-import { useInstanceSummary } from "@/hooks/useInstanceSummary";
+import { useQuery } from "react-query";
+
+interface InstanceSettings {
+  instance_name: string;
+  instance_description: string | null;
+  instance_domain: string;
+}
 
 export function Footer() {
-  const { data: settings } = useInstanceSummary();
+  const { data: settings } = useQuery<InstanceSettings>(
+    "instanceSettings",
+    async () => {
+      // Public endpoint — footer renders for anonymous visitors too.
+      const res = await fetch("/api/public/instance", { cache: "no-store" });
+      if (!res.ok) throw new Error("Failed to load settings");
+      return res.json();
+    },
+    { staleTime: 5 * 60 * 1000 }
+  );
 
   return (
-    <footer className="relative z-10 mt-auto bg-background">
-      <Separator />
-      <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-        <div className="flex flex-col items-center justify-between gap-4 text-sm text-muted-foreground sm:flex-row">
-          <div className="flex flex-col items-center gap-1 sm:items-start">
+    <footer className="mt-auto bg-background">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-4 text-sm text-muted-foreground">
+          <div className="flex flex-col items-center sm:items-start gap-1">
             {settings?.instance_name && (
               <span className="font-heading font-normal tracking-[-0.01em] text-foreground">
                 {settings.instance_name}
@@ -23,15 +35,16 @@ export function Footer() {
               <span className="text-xs">{settings.instance_domain}</span>
             )}
           </div>
-          <a
-            href="https://github.com/BRAVO68WEB/x-log"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-2 transition-colors hover:text-primary"
-          >
-            <span>Powered by</span>
-            <BrandMark variant="footer" />
-          </a>
+          <div>
+            <a
+              href="https://github.com/BRAVO68WEB/x-log"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hover:text-primary transition-colors"
+            >
+              Powered by x-log
+            </a>
+          </div>
         </div>
       </div>
     </footer>

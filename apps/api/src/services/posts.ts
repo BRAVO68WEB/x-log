@@ -12,11 +12,7 @@ import {
   shouldCreatePostVersion,
   type PostVersionSnapshot,
 } from "./post-versions";
-
-const EMPTY_CONTENT_BLOCKS = {
-  type: "doc",
-  content: [],
-} satisfies Record<string, unknown>;
+import { emptyContentBlocks, resolveStoredBlocks } from "./post-blocks";
 
 export type PostActor = { id: string; username: string; role?: string };
 
@@ -194,10 +190,10 @@ export async function createPost(actor: PostActor, data: CreatePostInput) {
   const hashtags = data.hashtags ?? [];
   const visibility = data.visibility ?? "public";
 
-  const blocks = (data.content_blocks || EMPTY_CONTENT_BLOCKS) as Record<
-    string,
-    unknown
-  >;
+  const blocks = resolveStoredBlocks({
+    content_blocks: data.content_blocks,
+    content_markdown: data.content_markdown,
+  }) as Record<string, unknown>;
 
   try {
     await db
@@ -285,7 +281,7 @@ export async function updatePost(
   const previous: PostVersionSnapshot = {
     title: post.title,
     content_markdown: post.content_markdown,
-    content_blocks_json: (post.content_blocks_json || EMPTY_CONTENT_BLOCKS) as Record<
+    content_blocks_json: (post.content_blocks_json || emptyContentBlocks()) as Record<
       string,
       unknown
     >,
@@ -299,9 +295,12 @@ export async function updatePost(
   if (data.content_markdown !== undefined) {
     nextPartial.content_markdown = data.content_markdown;
   }
-  if (data.content_blocks !== undefined) {
-    nextPartial.content_blocks_json = (data.content_blocks ||
-      EMPTY_CONTENT_BLOCKS) as Record<string, unknown>;
+  const storedBlocks = resolveStoredBlocks(data, {
+    content_blocks_json: previous.content_blocks_json,
+    content_markdown: previous.content_markdown,
+  });
+  if (storedBlocks !== undefined) {
+    nextPartial.content_blocks_json = storedBlocks;
   }
   if (data.summary !== undefined) nextPartial.summary = data.summary ?? null;
   if (data.banner_url !== undefined) nextPartial.banner_url = data.banner_url ?? null;
@@ -315,10 +314,9 @@ export async function updatePost(
     .updateTable("posts")
     .set({
       ...rest,
-      content_blocks_json:
-        content_blocks !== undefined
-          ? ((content_blocks || EMPTY_CONTENT_BLOCKS) as any)
-          : undefined,
+      ...(storedBlocks !== undefined
+        ? { content_blocks_json: storedBlocks as any }
+        : {}),
       ...(bumpVersion ? { current_version: newVersion } : {}),
       updated_at: new Date(),
     })
@@ -329,10 +327,7 @@ export async function updatePost(
     const snapshot: PostVersionSnapshot = {
       title: data.title ?? previous.title,
       content_markdown: data.content_markdown ?? previous.content_markdown,
-      content_blocks_json:
-        content_blocks !== undefined
-          ? ((content_blocks || EMPTY_CONTENT_BLOCKS) as Record<string, unknown>)
-          : previous.content_blocks_json,
+      content_blocks_json: storedBlocks ?? previous.content_blocks_json,
       summary: data.summary !== undefined ? data.summary ?? null : previous.summary,
       banner_url:
         data.banner_url !== undefined ? data.banner_url ?? null : previous.banner_url,

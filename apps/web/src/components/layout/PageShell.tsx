@@ -1,17 +1,26 @@
-import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
-import { pageShellClass, type PageShellVariant } from "@/lib/page-shell";
+import type { ReactNode } from "react";
+
+const widths = {
+  feed: "max-w-7xl",
+  profile: "max-w-6xl",
+  read: "max-w-6xl",
+  write: "max-w-7xl",
+  list: "max-w-3xl",
+  form: "max-w-4xl",
+  admin: "max-w-7xl",
+} as const;
 
 export function PageShell({
-  variant,
+  variant = "feed",
   className,
   children,
-  as: Tag = "main",
 }: {
-  variant: PageShellVariant;
+  variant?: keyof typeof widths;
   className?: string;
   children: ReactNode;
-  as?: "main" | "div";
 }) {
-  return <Tag className={cn(pageShellClass(variant), className)}>{children}</Tag>;
+  return (
+    <div className={cn("relative mx-auto w-full px-4", widths[variant], className)}>{children}</div>
+  );
 }

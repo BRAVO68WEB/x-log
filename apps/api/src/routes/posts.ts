@@ -14,7 +14,7 @@ import {
   createLikeActivity,
   createUndoActivity,
 } from "@xlog/ap";
-import { renderMarkdown } from "@xlog/markdown";
+import { renderPostBody } from "@xlog/markdown";
 import { sessionMiddleware, requireAuth, requireAuthor } from "../middleware/session";
 import { enqueueDeliveriesToFollowers } from "../lib/redis";
 import {
@@ -126,6 +126,7 @@ postsRoutes.get(
         "posts.title",
         "posts.banner_url",
         "posts.content_markdown",
+        "posts.summary",
         "posts.hashtags",
         "posts.like_count",
         "posts.published_at",
@@ -199,8 +200,9 @@ postsRoutes.get(
         url: getPostUrlSync(post.id, settings.instance_domain),
         title: post.title,
         banner_url: post.banner_url,
-        content_html: await renderMarkdown(post.content_markdown),
+        content_html: await renderPostBody({ content_markdown: post.content_markdown }),
         content_markdown: post.content_markdown,
+        summary: post.summary || null,
         hashtags: post.hashtags,
         like_count: post.like_count,
         liked_by_me: likedPostIds.has(post.id),
@@ -308,7 +310,9 @@ postsRoutes.get(
       }
     }
 
-    const contentHtml = await renderMarkdown(post.content_markdown);
+    const contentHtml = await renderPostBody({
+      content_markdown: post.content_markdown,
+    });
     const settings = await getInstanceSettings();
     const likedByMe = await getPostLikeState(post.id, user, settings.instance_domain);
 
@@ -372,7 +376,7 @@ postsRoutes.post(
           url: getPostUrlSync(post.id, settings.instance_domain),
           title: post.title,
           banner_url: post.banner_url,
-          content_html: await renderMarkdown(post.content_markdown),
+          content_html: await renderPostBody({ content_markdown: post.content_markdown }),
           content_markdown: post.content_markdown,
           hashtags: post.hashtags,
           like_count: post.like_count,

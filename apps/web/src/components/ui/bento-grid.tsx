@@ -2,83 +2,75 @@
 
 import * as React from "react";
 import { cn } from "@/lib/utils";
-import { staggerDelay } from "@/lib/motion";
-import { usePrefersReducedMotion } from "@/components/motion/usePrefersReducedMotion";
+import { motion, useReducedMotion, type HTMLMotionProps, type Variants } from "framer-motion";
+import { motion as motionTokens } from "@/lib/motion";
 
-type BentoDensity = "editorial" | "compact";
-
-interface BentoLayout {
-  progressive: boolean;
-  density: BentoDensity;
-}
-
-const BentoLayoutContext = React.createContext<BentoLayout>({
-  progressive: false,
-  density: "editorial",
-});
+/* ------------------------------------------------------------------ */
+/*  BentoGrid                                                         */
+/* ------------------------------------------------------------------ */
 
 interface BentoGridProps extends React.HTMLAttributes<HTMLDivElement> {
-  columns?: 2 | 3;
-  /**
-   * Feed and profile: two columns from md, three from lg.
-   * Login keeps three columns from md so the brand and form stay side by side.
-   */
-  progressive?: boolean;
-  density?: BentoDensity;
+  columns?: 2 | 3 | 4;
+  density?: "regular" | "compact";
 }
+
+const colClasses: Record<2 | 3 | 4, string> = {
+  2: "md:grid-cols-2",
+  3: "md:grid-cols-3",
+  4: "md:grid-cols-4",
+};
 
 function BentoGrid({
   columns = 3,
-  progressive = false,
-  density = "editorial",
+  density = "regular",
   className,
   children,
   ...props
 }: BentoGridProps) {
-  const columnClass =
-    columns === 2
-      ? "md:grid-cols-2"
-      : progressive
-        ? "md:grid-cols-2 lg:grid-cols-3"
-        : "md:grid-cols-3";
-
   return (
-    <BentoLayoutContext.Provider value={{ progressive, density }}>
-      <div
-        className={cn(
-          "grid grid-cols-1 auto-rows-auto [grid-auto-flow:dense]",
-          density === "compact" ? "auto-rows-[minmax(7.5rem,auto)] gap-3" : "gap-4",
-          columnClass,
-          className
-        )}
-        {...props}
-      >
-        {children}
-      </div>
-    </BentoLayoutContext.Provider>
+    <div
+      className={cn(
+        "grid grid-cols-1 auto-rows-auto",
+        density === "compact" ? "gap-3" : "gap-4",
+        "[grid-auto-flow:dense]",
+        colClasses[columns],
+        className
+      )}
+      {...props}
+    >
+      {children}
+    </div>
   );
 }
 
+/* ------------------------------------------------------------------ */
+/*  BentoCard                                                          */
+/* ------------------------------------------------------------------ */
+
 type BentoSize = "1x1" | "2x1" | "1x2" | "2x2" | "3x1" | "full";
 
-function sizeClass(size: BentoSize, progressive: boolean): string {
-  switch (size) {
-    case "1x1":
-      return "";
-    case "2x1":
-      return "md:col-span-2";
-    case "1x2":
-      return "md:row-span-2";
-    case "2x2":
-      return "md:col-span-2 md:row-span-2";
-    case "3x1":
-      return progressive ? "md:col-span-2 lg:col-span-3" : "md:col-span-3";
-    case "full":
-      return "md:col-span-full";
-  }
-}
+const sizeClasses: Record<BentoSize, string> = {
+  "1x1": "",
+  "2x1": "md:col-span-2",
+  "1x2": "md:row-span-2",
+  "2x2": "md:col-span-2 md:row-span-2",
+  "3x1": "md:col-span-3",
+  full: "md:col-span-full",
+};
 
-interface BentoCardProps extends React.HTMLAttributes<HTMLDivElement> {
+const cardVariants: Variants = {
+  hidden: { opacity: 0 },
+  visible: (i: number) => ({
+    opacity: 1,
+    transition: {
+      delay: Math.min(i, motionTokens.staggerSteps) * (motionTokens.staggerMs / 1000),
+      duration: motionTokens.durationEnter / 1000,
+      ease: motionTokens.easeOut,
+    },
+  }),
+};
+
+interface BentoCardProps extends HTMLMotionProps<"div"> {
   size?: BentoSize;
   accent?: boolean;
   index?: number;
@@ -90,28 +82,27 @@ function BentoCard({
   accent = false,
   index = 0,
   className,
-  style,
   children,
   ...props
 }: BentoCardProps) {
-  const layout = React.useContext(BentoLayoutContext);
-  // Confirmed reduce drops the entrance. Until then the stylesheet's
-  // prefers-reduced-motion rule keeps the same markup on server and client.
-  const reduced = usePrefersReducedMotion();
-
+  const reduced = useReducedMotion();
+  const step = Math.min(index, motionTokens.staggerSteps);
   return (
-    <div
+    <motion.div
+      variants={cardVariants}
+      initial={reduced ? false : "hidden"}
+      whileInView={reduced ? undefined : "visible"}
+      viewport={{ once: true, margin: "-40px" }}
+      custom={step}
       className={cn(
-        "relative overflow-hidden rounded-lg border border-border bg-card text-card-foreground",
-        sizeClass(size, layout.progressive),
-        !reduced && "bento-enter",
+        "relative rounded-lg border border-border bg-card text-card-foreground overflow-hidden",
+        sizeClasses[size],
         className
       )}
-      style={reduced ? style : { ...style, animationDelay: `${staggerDelay(index)}s` }}
       {...props}
     >
       {accent && (
-        <svg className="pointer-events-none absolute right-0 top-0 h-12 w-12" aria-hidden="true">
+        <svg className="absolute top-0 right-0 w-12 h-12 pointer-events-none" aria-hidden="true">
           <polyline
             points="48,0 48,12 36,12"
             fill="none"
@@ -123,29 +114,20 @@ function BentoCard({
         </svg>
       )}
       {children}
-    </div>
+    </motion.div>
   );
 }
 
+/* ------------------------------------------------------------------ */
+/*  BentoCardHeader / BentoCardContent                                 */
+/* ------------------------------------------------------------------ */
+
 function BentoCardHeader({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
-  const { density } = React.useContext(BentoLayoutContext);
-  return (
-    <div
-      className={cn(
-        "flex flex-col space-y-1.5",
-        density === "compact" ? "p-4 pb-1" : "p-6 pb-2",
-        className
-      )}
-      {...props}
-    />
-  );
+  return <div className={cn("flex flex-col space-y-1.5 p-6 pb-2", className)} {...props} />;
 }
 
 function BentoCardContent({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
-  const { density } = React.useContext(BentoLayoutContext);
-  return (
-    <div className={cn(density === "compact" ? "p-4 pt-0" : "p-6 pt-0", className)} {...props} />
-  );
+  return <div className={cn("p-6 pt-0", className)} {...props} />;
 }
 
 export { BentoGrid, BentoCard, BentoCardHeader, BentoCardContent };

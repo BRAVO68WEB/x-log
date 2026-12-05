@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 420" width="1600" height="420">
+  <rect width="1600" height="420" fill="#0e1a2b"/>
+  <circle cx="960" cy="198" r="104" fill="#f0b429" opacity="0.92"/>
+  <text x="468" y="248" fill="#d5eef8" font-family="Georgia, 'Times New Roman', serif" font-size="176">L</text>
+  <rect x="468" y="292" width="340" height="10" fill="#d5eef8"/>
+  <rect x="468" y="314" width="190" height="6" fill="#d5eef8" opacity="0.72"/>
+</svg>

@@ -13,9 +13,8 @@ import {
   BentoCardHeader,
   BentoCardContent,
 } from "@/components/ui/bento-grid";
-import { AuthBrandPanel } from "@/components/brand/AuthBrandPanel";
-import { PageShell } from "@/components/layout/PageShell";
 import { useMutation } from "react-query";
+import { TechSign } from "@/components/motion/Signage";
 
 export default function ResetPasswordClient() {
   const router = useRouter();
@@ -101,8 +100,8 @@ export default function ResetPasswordClient() {
   // Invalid token
   if (!tokenValid) {
     return (
-      <PageShell variant="form" className="flex min-h-screen flex-col items-center justify-center py-12 text-center">
-        <div className="w-full max-w-md space-y-4">
+      <main className="min-h-screen flex items-center justify-center py-12 px-4">
+        <div className="w-full max-w-md text-center space-y-4">
           <h1 className="text-2xl font-heading">Invalid or expired link</h1>
           <p className="text-muted-foreground">
             This password reset link is invalid or has expired. Please request a
@@ -112,15 +111,22 @@ export default function ResetPasswordClient() {
             <Button>Request new link</Button>
           </Link>
         </div>
-      </PageShell>
+      </main>
     );
   }
 
   return (
-    <PageShell variant="form" className="flex min-h-screen flex-col justify-center py-12">
-      <div className="w-full">
+    <main className="min-h-screen flex items-center justify-center py-12 px-4">
+      <div className="w-full max-w-4xl">
         <BentoGrid columns={3}>
-          <AuthBrandPanel />
+          <BentoCard size="2x2" index={0} className="hidden md:flex">
+            <div className="flex min-h-[300px] flex-col justify-end gap-3 p-8">
+              <TechSign text="x-log" className="h-56 w-full" />
+              <p className="max-w-sm text-sm leading-relaxed text-muted-foreground">
+                A federated writing space built on ActivityPub.
+              </p>
+            </div>
+          </BentoCard>
 
           <BentoCard size="1x2" index={1}>
             <BentoCardHeader>
@@ -193,6 +199,6 @@ export default function ResetPasswordClient() {
           </BentoCard>
         </BentoGrid>
       </div>
-    </PageShell>
+    </main>
   );
 }

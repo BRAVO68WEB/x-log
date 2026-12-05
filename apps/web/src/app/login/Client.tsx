@@ -14,11 +14,11 @@ import {
   BentoCardHeader,
   BentoCardContent,
 } from "@/components/ui/bento-grid";
-import { AuthBrandPanel } from "@/components/brand/AuthBrandPanel";
-import { LoginGlyphs } from "@/components/Backgrounds/LoginGlyphs";
-import { PageShell } from "@/components/layout/PageShell";
 import { useMutation } from "react-query";
 import { useAuth } from "@/hooks/useAuth";
+import { PageShell } from "@/components/layout/PageShell";
+import { TechSign } from "@/components/motion/Signage";
+import { LoginField } from "@/components/Backgrounds/RouteFields";
 
 export default function LoginClient() {
   const [username, setUsername] = useState("");
@@ -93,16 +93,23 @@ export default function LoginClient() {
   };
 
   return (
-    <PageShell variant="form" className="flex min-h-screen flex-col justify-center py-12">
-      <LoginGlyphs />
-      <div className="relative z-10 w-full">
+    <main className="relative z-0 flex flex-1 items-center justify-center py-6">
+      <LoginField />
+      <PageShell variant="form">
         <BentoGrid columns={3}>
-          <AuthBrandPanel interactive />
+          <BentoCard size="2x2" index={0} className="hidden bg-card/80 backdrop-blur-md md:flex">
+            <div className="flex min-h-[300px] flex-col justify-end gap-3 p-8">
+              <TechSign text="x-log" className="h-56 w-full" />
+              <p className="max-w-sm text-sm leading-relaxed text-muted-foreground">
+                A federated writing space built on ActivityPub.
+              </p>
+            </div>
+          </BentoCard>
 
           {/* Login form */}
-          <BentoCard size="1x2" index={1}>
+          <BentoCard size="1x2" index={1} className="bg-card">
             <BentoCardHeader>
-              <h1 className="text-center font-heading text-3xl font-normal tracking-[-0.02em]">
+              <h1 className="text-3xl font-heading font-normal tracking-[-0.02em] text-center">
                 Sign in
               </h1>
             </BentoCardHeader>
@@ -192,7 +199,7 @@ export default function LoginClient() {
             </BentoCardContent>
           </BentoCard>
         </BentoGrid>
-      </div>
-    </PageShell>
+      </PageShell>
+    </main>
   );
 }

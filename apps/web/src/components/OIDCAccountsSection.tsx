@@ -64,7 +64,7 @@ export function OIDCAccountsSection() {
   );
 
   const handleUnlink = (accountId: string) => {
-    if (confirm("Are you sure you want to unlink this OIDC account?")) {
+    if (confirm("Unlink this sign-in account?")) {
       unlinkMutation.mutate(accountId);
     }
   };
@@ -101,9 +101,9 @@ export function OIDCAccountsSection() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-xl font-heading">Linked OIDC Accounts</CardTitle>
+        <CardTitle className="text-xl font-normal font-heading">Linked sign-in accounts</CardTitle>
         <p className="text-sm text-muted-foreground">
-          Manage your linked OpenID Connect authentication accounts
+          Accounts you use to sign in to this instance.
         </p>
       </CardHeader>
       <CardContent>
@@ -116,8 +116,8 @@ export function OIDCAccountsSection() {
         <div className="space-y-4">
           {accounts.length === 0 ? (
             <div className="text-center py-8">
-              <p className="text-muted-foreground mb-4">No OIDC accounts linked yet</p>
-              <Button onClick={handleLinkNew}>Link OIDC Account</Button>
+              <p className="text-muted-foreground mb-4">No sign-in accounts linked yet</p>
+              <Button onClick={handleLinkNew}>Link sign-in account</Button>
             </div>
           ) : (
             <>
@@ -128,6 +128,7 @@ export function OIDCAccountsSection() {
                 >
                   <div className="flex-1">
                     <div className="flex items-center gap-2">
+                      <span className="type-kicker">Issuer</span>
                       <span className="font-medium">{account.provider}</span>
                       {account.email && (
                         <span className="text-sm text-muted-foreground">· {account.email}</span>
@@ -152,7 +153,7 @@ export function OIDCAccountsSection() {
               ))}
               <div className="pt-4">
                 <Button onClick={handleLinkNew} variant="outline" className="w-full">
-                  Link Another OIDC Account
+                  Link another sign-in account
                 </Button>
               </div>
             </>

@@ -1,31 +1,62 @@
 "use client";
 
-import { useState, use } from "react";
+import { useState, use, type CSSProperties, type ReactNode } from "react";
 import { PostList } from "@/components/PostList";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
-import { CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  BentoGrid,
-  BentoCard,
-  BentoCardHeader,
-  BentoCardContent,
-} from "@/components/ui/bento-grid";
+import { BentoGrid, BentoCard, BentoCardContent } from "@/components/ui/bento-grid";
+import SpotlightCard from "@/components/ui/spotlight-card";
 import { useQuery } from "react-query";
 import Image from "next/image";
 import { FaGithub, FaGlobe, FaLinkedin, FaReddit, FaTwitter, FaYoutube } from "react-icons/fa";
 import { AnalyticsBeacon } from "@/components/AnalyticsBeacon";
+import { ProfileField } from "@/components/Backgrounds/RouteFields";
 import { PageShell } from "@/components/layout/PageShell";
-import { ProfileAscii } from "@/components/Backgrounds/ProfileAscii";
-import { LandingField } from "@/components/Backgrounds/LandingField";
-import { Switch } from "@/components/ui/switch";
-import { useAuth } from "@/hooks/useAuth";
-import { useInstanceSummary } from "@/hooks/useInstanceSummary";
-import { canManageFollowerDelivery } from "@/lib/delivery-control";
-import { profileIsInstanceLanding } from "@/lib/landing-field";
-import { withCsrf } from "@/lib/csrf";
+import { useThemePaint } from "@/components/motion/useThemePaint";
+import { cn } from "@/lib/utils";
+
+const profileSurface = {
+  "--spotlight-card-surface": "hsl(var(--card))",
+  "--spotlight-card-border": "hsl(var(--border))",
+  "--spotlight-card-shadow": "none",
+} as CSSProperties;
+
+function ProfileSurface({
+  light,
+  className,
+  children,
+}: {
+  light: boolean;
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <SpotlightCard
+      className={cn("h-full", className)}
+      theme={light ? "light" : "dark"}
+      spotlightColor="hsl(var(--primary))"
+      intensity={light ? 0.1 : 0.16}
+      softness={0.78}
+      spotlightSize={280}
+      borderGlow={0.45}
+      flare={false}
+      grain={0}
+      style={profileSurface}
+    >
+      {children}
+    </SpotlightCard>
+  );
+}
+
+function SectionLabel({ children }: { children: ReactNode }) {
+  return (
+    <h2 className="font-heading text-xs font-normal uppercase tracking-[0.16em] text-muted-foreground">
+      {children}
+    </h2>
+  );
+}
 
 function actorUrlToHandle(data: {
   remote_actor: string;
@@ -59,16 +90,12 @@ function actorUrlToHandle(data: {
 
 export default function UserProfileClient(props: { params: Promise<{ username: string }> }) {
   const params = use(props.params);
-  const { user } = useAuth();
-  const instance = useInstanceSummary();
-  const canManage = canManageFollowerDelivery(user, params.username);
-  const landingKnown = instance.isSuccess || instance.isError;
-  const isLanding = profileIsInstanceLanding(instance.data, params.username);
   interface Profile {
     social_youtube: string | undefined;
     social_linkedin: string | undefined;
     social_reddit: string | undefined;
     social_twitter: string | undefined;
+    social_x?: string | null;
     full_name?: string | null;
     bio?: string | null;
     avatar_url?: string | null;
@@ -84,17 +111,13 @@ export default function UserProfileClient(props: { params: Promise<{ username: s
   const [loading, setLoading] = useState(true);
   const [followers, setFollowers] = useState<
     Array<{
-      id: string;
       remote_actor: string;
       approved: boolean;
-      delivery_paused: boolean;
       created_at: string;
       remote_domain: string | null;
       remote_username: string | null;
     }>
   >([]);
-  const [pausingId, setPausingId] = useState<string | null>(null);
-  const [deliveryError, setDeliveryError] = useState<string | null>(null);
   const [following, setFollowing] = useState<
     Array<{
       remote_actor: string;
@@ -105,6 +128,7 @@ export default function UserProfileClient(props: { params: Promise<{ username: s
     }>
   >([]);
   const [copied, setCopied] = useState(false);
+  const { light } = useThemePaint();
 
   const query = useQuery<Profile>(
     ["profile", params.username],
@@ -126,11 +150,9 @@ export default function UserProfileClient(props: { params: Promise<{ username: s
 
   const followersQuery = useQuery<{
     items: {
-      id: string;
       remote_actor: string;
       inbox_url: string;
       approved: boolean;
-      delivery_paused: boolean;
       created_at: string;
       remote_domain: string | null;
       remote_username: string | null;
@@ -151,10 +173,8 @@ export default function UserProfileClient(props: { params: Promise<{ username: s
       onSuccess: (data) =>
         setFollowers(
           data.items.map((i) => ({
-            id: i.id,
             remote_actor: i.remote_actor,
             approved: i.approved,
-            delivery_paused: i.delivery_paused,
             created_at: i.created_at,
             remote_domain: i.remote_domain,
             remote_username: i.remote_username,
@@ -199,35 +219,6 @@ export default function UserProfileClient(props: { params: Promise<{ username: s
     }
   );
 
-  const updateDelivery = async (id: string, delivery_paused: boolean) => {
-    const previous = followers;
-    setDeliveryError(null);
-    setPausingId(id);
-    setFollowers((rows) =>
-      rows.map((row) => (row.id === id ? { ...row, delivery_paused } : row))
-    );
-    try {
-      const res = await fetch(
-        `/api/profiles/${params.username}/followers/${id}`,
-        withCsrf({
-          method: "PATCH",
-          credentials: "include",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ delivery_paused }),
-        })
-      );
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({ error: "Could not update delivery" }));
-        throw new Error(err.error || `HTTP ${res.status}`);
-      }
-    } catch (error) {
-      setFollowers(previous);
-      setDeliveryError(error instanceof Error ? error.message : "Could not update delivery");
-    } finally {
-      setPausingId(null);
-    }
-  };
-
   const handleCopyHandle = () => {
     if (!profile?.instance_domain) return;
     const handle = `@${params.username}@${profile.instance_domain}`;
@@ -239,181 +230,172 @@ export default function UserProfileClient(props: { params: Promise<{ username: s
 
   if (loading || query.isLoading) {
     return (
-      <PageShell variant="profile" className="flex min-h-[400px] items-center justify-center">
-        <LoadingSpinner size="lg" />
-      </PageShell>
+      <main className="min-h-screen py-8">
+        <PageShell variant="profile" className="flex min-h-[400px] items-center justify-center">
+          <LoadingSpinner size="lg" />
+        </PageShell>
+      </main>
     );
   }
 
   if (!profile) {
     return (
-      <PageShell variant="profile">
-        <BentoGrid columns={3} progressive>
+      <main className="min-h-screen py-8">
+        <PageShell variant="profile">
+        <BentoGrid columns={3} className="md:grid-cols-2 lg:grid-cols-3">
           <BentoCard size="full" index={0}>
             <BentoCardContent className="p-8 text-center">
-              <h1 className="type-h1 mb-4">Profile not found</h1>
-              <p className="type-meta">The user you&apos;re looking for doesn&apos;t exist.</p>
+              <h1 className="text-4xl font-normal tracking-[-0.03em] mb-4 font-heading">
+                Profile not found
+              </h1>
+              <p className="text-muted-foreground">
+                The user you&apos;re looking for doesn&apos;t exist.
+              </p>
             </BentoCardContent>
           </BentoCard>
         </BentoGrid>
-      </PageShell>
+        </PageShell>
+      </main>
     );
   }
 
   const socialLinks = [
     { url: profile.social_github, icon: FaGithub, label: "GitHub" },
     { url: profile.social_website, icon: FaGlobe, label: "Website" },
-    { url: profile.social_twitter, icon: FaTwitter, label: "Twitter" },
+    { url: profile.social_x || profile.social_twitter, icon: FaTwitter, label: "X" },
     { url: profile.social_reddit, icon: FaReddit, label: "Reddit" },
     { url: profile.social_youtube, icon: FaYoutube, label: "YouTube" },
     { url: profile.social_linkedin, icon: FaLinkedin, label: "LinkedIn" },
   ].filter((link) => link.url);
 
   return (
-    <>
-      {isLanding ? <LandingField /> : null}
-      <PageShell variant="profile" className="relative z-10">
+    <main className="relative z-0 min-h-screen py-8">
       <AnalyticsBeacon path={`/u/${params.username}`} />
-        <BentoGrid columns={3} progressive>
-          {/* Banner + Avatar + Bio */}
-          <BentoCard size="full" index={0}>
-            <div className="relative h-56 w-full sm:h-64">
+      <PageShell variant="profile" className="space-y-10">
+        <div className="relative">
+          <ProfileField />
+          <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-3">
+          <ProfileSurface light={light} className="md:col-span-3">
+            <div className="relative h-48 w-full sm:h-56">
               {profile.banner_url ? (
                 <Image
                   src={profile.banner_url}
-                  alt="Banner"
+                  alt=""
                   fill
-                  sizes="(max-width: 768px) 100vw, (max-width: 1200px) 100vw, 1200px"
-                  className="object-cover"
+                  sizes="(max-width: 768px) 100vw, 1152px"
+                  className="object-cover object-center"
                   unoptimized
                 />
               ) : (
                 <div className="absolute inset-0 bg-accent" />
               )}
-              {landingKnown && !isLanding ? <ProfileAscii /> : null}
-              {profile.avatar_url && (
-                <div className="absolute left-6 -bottom-12">
-                  <Avatar className="h-[120px] w-[120px] border-4 border-card">
-                    <AvatarImage
-                      src={profile.avatar_url}
-                      alt={profile.full_name?.split(" ")[0] || params.username}
-                    />
-                    <AvatarFallback className="text-3xl">
+            </div>
+            <div className="px-6 pb-6 sm:px-8">
+              <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+                <div className="flex min-w-0 items-end gap-4">
+                  <Avatar className="-mt-12 h-[88px] w-[88px] shrink-0 border-4 border-card sm:h-24 sm:w-24">
+                    {profile.avatar_url ? (
+                      <AvatarImage
+                        src={profile.avatar_url}
+                        alt={profile.full_name?.split(" ")[0] || params.username}
+                      />
+                    ) : null}
+                    <AvatarFallback className="text-2xl">
                       {(profile.full_name || params.username)[0]?.toUpperCase()}
                     </AvatarFallback>
                   </Avatar>
+                  <div className="min-w-0 pb-1">
+                    <h1 className="truncate font-heading text-3xl font-normal tracking-[-0.03em] sm:text-4xl">
+                      {profile.full_name || params.username}
+                    </h1>
+                    <p className="mt-1 truncate font-mono text-sm text-muted-foreground">
+                      @{params.username}
+                      {profile.instance_domain && `@${profile.instance_domain}`}
+                    </p>
+                  </div>
                 </div>
-              )}
-            </div>
-            <div className="px-6 pt-16 pb-6">
-              <div className="flex items-start justify-between gap-4">
-                <div className="flex-1">
-                  <h1 className="type-h1">
-                    {profile.full_name || params.username}
-                  </h1>
-                  <p className="type-mono mt-1 text-primary">
-                    @{params.username}
-                    {profile.instance_domain && `@${profile.instance_domain}`}
-                  </p>
-                </div>
-              </div>
-              {profile.bio && <p className="mt-4 leading-relaxed">{profile.bio}</p>}
-              {profile.support_url && (
-                <div className="mt-4">
-                  <a href={profile.support_url} target="_blank" rel="noopener noreferrer">
+                {profile.support_url && (
+                  <a
+                    href={profile.support_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="shrink-0"
+                  >
                     <Button>{profile.support_text || "Support me !!"}</Button>
                   </a>
-                </div>
+                )}
+              </div>
+              {profile.bio && (
+                <p className="mt-5 max-w-2xl text-base leading-relaxed">{profile.bio}</p>
               )}
             </div>
-          </BentoCard>
+          </ProfileSurface>
 
-          {/* Social Links */}
           {socialLinks.length > 0 && (
-            <BentoCard size="2x1" index={1} accent>
-              <BentoCardHeader>
-                <h2 className="type-kicker">Links</h2>
-              </BentoCardHeader>
-              <BentoCardContent>
-                <div className="flex flex-wrap gap-2">
+            <ProfileSurface
+              light={light}
+              className={profile.instance_domain ? "md:col-span-2" : "md:col-span-3"}
+            >
+              <div className="p-6">
+                <SectionLabel>Links</SectionLabel>
+                <div className="mt-4 flex flex-wrap gap-2">
                   {socialLinks.map((link) => (
-                    <a key={link.label} href={link.url!} target="_blank" rel="noopener noreferrer">
-                      <Badge
-                        variant="outline"
-                        className="cursor-pointer hover:bg-accent gap-1.5 py-1"
-                      >
-                        <link.icon className="text-sm" />
-                        {link.label}
-                      </Badge>
+                    <a
+                      key={link.label}
+                      href={link.url!}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-2 rounded-full border border-border px-3 py-1.5 text-sm text-foreground transition-colors hover:bg-accent"
+                    >
+                      <link.icon className="text-sm text-muted-foreground" aria-hidden="true" />
+                      {link.label}
                     </a>
                   ))}
                 </div>
-              </BentoCardContent>
-            </BentoCard>
+              </div>
+            </ProfileSurface>
           )}
 
-          {/* Fediverse Handle */}
           {profile.instance_domain && (
-            <BentoCard size="1x1" index={2} accent>
-              <BentoCardHeader>
-                <h2 className="type-kicker">Fediverse</h2>
-              </BentoCardHeader>
-              <BentoCardContent>
-                <p className="text-sm text-muted-foreground font-mono mb-3">
+            <ProfileSurface light={light} className={socialLinks.length > 0 ? "" : "md:col-span-3"}>
+              <div className="flex h-full flex-col p-6">
+                <SectionLabel>Fediverse</SectionLabel>
+                <p className="mt-4 font-mono text-base text-foreground">
                   @{params.username}@{profile.instance_domain}
                 </p>
-                <Button variant="outline" size="sm" onClick={handleCopyHandle}>
-                  {copied ? (
-                    "Copied!"
-                  ) : (
-                    <>
-                      <svg
-                        className="w-3.5 h-3.5 mr-1"
-                        fill="none"
-                        stroke="currentColor"
-                        viewBox="0 0 24 24"
-                      >
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          strokeWidth={2}
-                          d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"
-                        />
-                      </svg>
-                      Copy Handle
-                    </>
-                  )}
-                </Button>
-                <div className="mt-3 flex flex-wrap gap-2">
-                  <a href={`/${params.username}.rss`}>
-                    <Badge variant="outline" className="cursor-pointer hover:bg-accent">
-                      RSS
-                    </Badge>
+                <div className="mt-4 flex flex-wrap items-center gap-2">
+                  <Button variant="outline" size="sm" onClick={handleCopyHandle}>
+                    {copied ? "Copied" : "Copy handle"}
+                  </Button>
+                  <a
+                    href={`/${params.username}.rss`}
+                    className="rounded-md px-2.5 py-1.5 text-sm text-muted-foreground hover:bg-accent hover:text-foreground"
+                  >
+                    RSS
                   </a>
-                  <a href={`/${params.username}.atom`}>
-                    <Badge variant="outline" className="cursor-pointer hover:bg-accent">
-                      Atom
-                    </Badge>
+                  <a
+                    href={`/${params.username}.atom`}
+                    className="rounded-md px-2.5 py-1.5 text-sm text-muted-foreground hover:bg-accent hover:text-foreground"
+                  >
+                    Atom
                   </a>
                 </div>
-              </BentoCardContent>
-            </BentoCard>
+              </div>
+            </ProfileSurface>
           )}
-
-        </BentoGrid>
-
-        <h2 className="type-h2 mb-4 mt-8">Posts</h2>
-        <div className="mb-8">
-          <PostList author={params.username} />
+          </div>
         </div>
 
-        {/* Followers & Following */}
-        <BentoGrid columns={2}>
-          <BentoCard size="1x1" index={0} accent>
-            <CardHeader>
-              <CardTitle className="type-kicker">Followers</CardTitle>
-            </CardHeader>
-            <CardContent>
+        <section>
+          <h2 className="type-h2 mb-5 border-b border-border pb-3">Posts</h2>
+          <PostList author={params.username} />
+        </section>
+
+        <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-2">
+          <ProfileSurface light={light}>
+            <div className="p-6">
+              <SectionLabel>Followers</SectionLabel>
+              <div className="mt-4">
               {followersQuery.isLoading ? (
                 <div className="py-4">
                   <LoadingSpinner size="sm" />
@@ -422,52 +404,35 @@ export default function UserProfileClient(props: { params: Promise<{ username: s
                 <p className="text-muted-foreground">No followers yet</p>
               ) : (
                 <ul className="space-y-2">
-                  {deliveryError ? <li className="text-sm text-destructive">{deliveryError}</li> : null}
-                  {followers.map((f) => {
-                    const actor = actorUrlToHandle(f);
-                    return (
+                  {followers.map((f) => (
                     <li
-                      key={f.id}
-                      className="flex flex-wrap items-center justify-between gap-2 rounded-md border px-3 py-2"
+                      key={f.remote_actor}
+                      className="flex items-center justify-between gap-3 rounded-md border border-border px-3 py-2"
                     >
                       <a
-                        href={actor.url}
+                        href={actorUrlToHandle(f).url}
                         target="_blank"
                         rel="noreferrer"
                         title={f.remote_actor}
-                        className="min-w-0 truncate text-primary hover:underline"
+                        className="truncate text-primary hover:underline"
                       >
-                        {actor.handle}
+                        {actorUrlToHandle(f).handle}
                       </a>
-                      <div className="flex items-center gap-3">
-                        <Badge variant={f.approved ? "default" : "secondary"}>
-                          {f.approved ? "approved" : "pending"}
-                        </Badge>
-                        {canManage ? (
-                          <label className="flex items-center gap-2 type-meta">
-                            Stop retrying
-                            <Switch
-                              checked={f.delivery_paused}
-                              disabled={pausingId === f.id}
-                              aria-label={`Stop retrying deliveries to ${actor.handle}`}
-                              onCheckedChange={(checked) => void updateDelivery(f.id, checked)}
-                            />
-                          </label>
-                        ) : null}
-                      </div>
+                      <Badge variant={f.approved ? "default" : "secondary"}>
+                        {f.approved ? "approved" : "pending"}
+                      </Badge>
                     </li>
-                    );
-                  })}
+                  ))}
                 </ul>
               )}
-            </CardContent>
-          </BentoCard>
+              </div>
+            </div>
+          </ProfileSurface>
 
-          <BentoCard size="1x1" index={1} accent>
-            <CardHeader>
-              <CardTitle className="type-kicker">Following</CardTitle>
-            </CardHeader>
-            <CardContent>
+          <ProfileSurface light={light}>
+            <div className="p-6">
+              <SectionLabel>Following</SectionLabel>
+              <div className="mt-4">
               {followingQuery.isLoading ? (
                 <div className="py-4">
                   <LoadingSpinner size="sm" />
@@ -479,14 +444,14 @@ export default function UserProfileClient(props: { params: Promise<{ username: s
                   {following.map((f) => (
                     <li
                       key={f.remote_actor}
-                      className="flex items-center justify-between rounded-md border px-3 py-2"
+                      className="flex items-center justify-between gap-3 rounded-md border border-border px-3 py-2"
                     >
                       <a
                         href={actorUrlToHandle(f).url}
                         target="_blank"
                         rel="noreferrer"
                         title={f.remote_actor}
-                        className="text-primary hover:underline truncate"
+                        className="truncate text-primary hover:underline"
                       >
                         {actorUrlToHandle(f).handle}
                       </a>
@@ -497,10 +462,11 @@ export default function UserProfileClient(props: { params: Promise<{ username: s
                   ))}
                 </ul>
               )}
-            </CardContent>
-          </BentoCard>
-        </BentoGrid>
+              </div>
+            </div>
+          </ProfileSurface>
+        </div>
       </PageShell>
-    </>
+    </main>
   );
 }

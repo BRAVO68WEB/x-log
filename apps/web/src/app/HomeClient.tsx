@@ -4,126 +4,137 @@ import { PostCard } from "@/components/PostCard";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
 import { Button } from "@/components/ui/button";
 import { BentoGrid, BentoCard, BentoCardContent } from "@/components/ui/bento-grid";
-import { Hero } from "@/components/bento/Hero";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { AuthorDirectory } from "@/components/AuthorDirectory";
-import { BrandMark } from "@/components/brand/BrandMark";
-import { LandingField } from "@/components/Backgrounds/LandingField";
+
 import { PageShell } from "@/components/layout/PageShell";
+import { Wordmark } from "@/components/motion/Wordmark";
 import { usePosts } from "@/hooks/usePosts";
 import { useAuth } from "@/hooks/useAuth";
-import { useInstanceSummary } from "@/hooks/useInstanceSummary";
+import type { ReactNode } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { cn } from "@/lib/utils";
-import type { ReactNode } from "react";
+import { useQuery } from "react-query";
 
-function HomeMasthead({ isAuthenticated }: { isAuthenticated: boolean }) {
-  const { data } = useInstanceSummary();
-  const name = data?.instance_name?.trim() || "x-log";
-  const showName = name.toLowerCase() !== "x-log";
+function HomeMasthead() {
+  const { isAuthenticated } = useAuth();
+  const { data } = useQuery(
+    "instanceSettings",
+    async () => {
+      const res = await fetch("/api/public/instance", { cache: "no-store" });
+      if (!res.ok) throw new Error("Failed to load instance");
+      return res.json() as Promise<{
+        instance_name: string;
+        instance_description: string | null;
+      }>;
+    },
+    { staleTime: 5 * 60 * 1000 }
+  );
+  const name = data?.instance_name || "x-log";
 
   return (
     <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-      <div className="space-y-3">
-        <h1 className="flex flex-col gap-2">
-          <BrandMark variant="hero" />
-          {showName ? <span className="type-h1">{name}</span> : null}
-        </h1>
-        {data?.instance_description ? (
-          <p className="type-meta max-w-2xl">{data.instance_description}</p>
-        ) : null}
+      <div className="min-w-0">
+        <Wordmark as="h1" className="type-display text-4xl sm:text-5xl">
+          {name}
+        </Wordmark>
+        {data?.instance_description && (
+          <p className="mt-3 max-w-xl text-muted-foreground">{data.instance_description}</p>
+        )}
       </div>
-      {isAuthenticated ? (
-        <Link href="/editor" className="md:hidden">
-          <Button>Write a Post</Button>
+      {isAuthenticated && (
+        <Link href="/editor" className="shrink-0">
+          <Button>Write</Button>
         </Link>
-      ) : null}
+      )}
     </header>
   );
 }
 
+function HomeFrame({ children }: { children: ReactNode }) {
+  return (
+    <main className="min-h-screen py-10 sm:py-16">
+      <PageShell variant="feed" className="relative z-10 bg-background space-y-8">
+        <HomeMasthead />
+        {children}
+      </PageShell>
+    </main>
+  );
+}
+
 export default function HomeClient() {
-  const { isAuthenticated } = useAuth();
   const { posts, loading, loadingMore, hasMore, loadMore, error } = usePosts({
     limit: 12,
     autoLoad: true,
   });
 
-  const frame = (body: ReactNode) => (
-    <>
-      <LandingField />
-      <PageShell variant="feed" className="relative z-10 space-y-6">
-        <HomeMasthead isAuthenticated={isAuthenticated} />
-        <AuthorDirectory />
-        {body}
-      </PageShell>
-    </>
-  );
-
   if (loading && posts.length === 0) {
-    return frame(
-      <div className="flex justify-center py-12">
-        <LoadingSpinner size="lg" />
-      </div>
+    return (
+      <HomeFrame>
+        <div className="flex justify-center py-12">
+          <LoadingSpinner size="lg" />
+        </div>
+      </HomeFrame>
     );
   }
 
   if (error) {
-    return frame(
-      <div className="py-12 text-center">
-        <p className="text-destructive">Error: {error}</p>
-      </div>
+    return (
+      <HomeFrame>
+        <div className="py-12 text-center">
+          <p className="text-destructive">Error: {error}</p>
+        </div>
+      </HomeFrame>
     );
   }
 
   if (posts.length === 0) {
-    return frame(
-      <div className="py-12 text-center">
-        <p className="text-muted-foreground">No posts found.</p>
-      </div>
+    return (
+      <HomeFrame>
+        <div className="py-12 text-center">
+          <p className="text-muted-foreground">No posts found.</p>
+        </div>
+      </HomeFrame>
     );
   }
 
   const [featured, ...rest] = posts;
-  const writeOffset = isAuthenticated ? 1 : 0;
 
-  return frame(
-    <BentoGrid columns={3} progressive>
-          {featured ? (
-          <Hero index={0}>
+  return (
+    <HomeFrame>
+        <BentoGrid columns={3} className="md:grid-cols-2 lg:grid-cols-3">
+          <BentoCard size="2x2" index={0} className="h-full">
             <div className="flex h-full flex-col">
               {featured.banner_url && (
-                <Link href={`/post/${featured.id}`} className="min-h-48 flex-1">
-                  <div className="relative h-full w-full">
-                    <Image
-                      src={featured.banner_url}
-                      alt={featured.title}
-                      fill
-                      sizes="(max-width: 768px) 100vw, 800px"
-                      className="object-cover"
-                      unoptimized
-                    />
-                  </div>
+                <Link href={`/post/${featured.id}`} className="relative block min-h-56 flex-1 sm:min-h-64">
+                  <Image
+                    src={featured.banner_url}
+                    alt={featured.title}
+                    fill
+                    sizes="(max-width: 768px) 100vw, 800px"
+                    className="object-cover"
+                    unoptimized
+                  />
                 </Link>
               )}
               <div
-                className={cn("flex flex-col p-6", !featured.banner_url && "flex-1 justify-center")}
+                className={cn("flex shrink-0 flex-col p-6", !featured.banner_url && "flex-1 justify-center")}
               >
                 <Link href={`/post/${featured.id}`}>
-                  <h2 className="mb-2 break-words font-heading text-xl font-normal leading-tight tracking-[-0.02em] transition-colors hover:text-primary sm:text-2xl">
+                  <h2 className="text-xl sm:text-2xl font-normal tracking-[-0.02em] leading-tight mb-2 hover:text-primary transition-colors font-heading break-words">
                     {featured.title}
                   </h2>
                 </Link>
                 {featured.summary && (
-                  <p className="mb-4 line-clamp-4 text-muted-foreground">{featured.summary}</p>
+                  <p className="text-muted-foreground mb-4 line-clamp-4">{featured.summary}</p>
                 )}
-                <div className="mb-4 flex items-center justify-between text-sm text-muted-foreground">
+                <div className="flex items-center justify-between text-sm text-muted-foreground mb-4">
                   <div className="flex items-center gap-2">
                     <Link
                       href={`/u/${featured.author.username}`}
-                      className="flex items-center gap-2 transition-colors hover:text-primary"
+                      className="hover:text-primary transition-colors flex items-center gap-2"
                     >
                       <Avatar className="h-7 w-7">
                         {featured.author.avatar_url ? (
@@ -154,10 +165,10 @@ export default function HomeClient() {
                     )}
                   </div>
                   <div className="flex items-center gap-1 text-muted-foreground">
-                    <svg className="h-4 w-4" fill="currentColor" viewBox="0 0 24 24">
+                    <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
                       <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" />
                     </svg>
-                    <span className="tabular-nums">{featured.like_count}</span>
+                    <span>{featured.like_count}</span>
                   </div>
                 </div>
                 {featured.hashtags.length > 0 && (
@@ -173,42 +184,19 @@ export default function HomeClient() {
                 )}
               </div>
             </div>
-          </Hero>
-          ) : null}
-
-          {isAuthenticated && (
-            <BentoCard size="1x1" index={1} accent className="hidden md:block">
-              <BentoCardContent className="flex h-full flex-col items-center justify-center gap-3 p-6">
-                <svg
-                  className="h-8 w-8 text-primary"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M12 6v6m0 0v6m0-6h6m-6 0H6"
-                  />
-                </svg>
-                <Link href="/editor">
-                  <Button>Write a Post</Button>
-                </Link>
-              </BentoCardContent>
-            </BentoCard>
-          )}
+          </BentoCard>
 
           {/* Remaining posts as 1x1 cards */}
           {rest.map((post, i) => (
-            <BentoCard key={post.id} size="1x1" index={i + 1 + writeOffset}>
+            <BentoCard key={post.id} size="1x1" index={i + 1}>
               <PostCard {...post} flat />
             </BentoCard>
           ))}
 
+          {/* Load more */}
           {hasMore && (
-            <BentoCard size="full" index={posts.length + writeOffset}>
-              <BentoCardContent className="flex flex-col items-center gap-2 p-6">
+            <BentoCard size="full" index={posts.length}>
+              <BentoCardContent className="p-6 flex flex-col items-center gap-2">
                 <Button variant="outline" onClick={loadMore} disabled={loadingMore}>
                   {loadingMore ? "Loading..." : "Load more"}
                 </Button>
@@ -216,12 +204,14 @@ export default function HomeClient() {
             </BentoCard>
           )}
           {!hasMore && posts.length > 0 && (
-            <BentoCard size="full" index={posts.length + writeOffset + 1}>
+            <BentoCard size="full" index={posts.length + 1}>
               <BentoCardContent className="p-4 text-center text-sm text-muted-foreground">
                 End of posts
               </BentoCardContent>
             </BentoCard>
           )}
-    </BentoGrid>
+        </BentoGrid>
+        <AuthorDirectory />
+    </HomeFrame>
   );
 }

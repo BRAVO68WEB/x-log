@@ -50,7 +50,6 @@
   --shadow-2xl: none;
   --tracking-normal: 0em;
   --spacing: 0.25rem;
-  /* Elevation stays a border, not a shadow. Do not "fix" the none tokens above. */
   --duration-fast: 120ms;
   --duration-base: 200ms;
   --duration-enter: 400ms;

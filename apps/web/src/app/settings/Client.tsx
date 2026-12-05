@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type CSSProperties, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/Input";
 import { Textarea } from "@/components/Input";
@@ -40,9 +40,43 @@ import FederationOpsPanel from "./FederationOpsPanel";
 import AnalyticsDashboard from "../analytics/AnalyticsDashboard";
 import { withCsrf } from "@/lib/csrf";
 import { PageShell } from "@/components/layout/PageShell";
+import SpotlightCard from "@/components/ui/spotlight-card";
+import { useThemePaint } from "@/components/motion/useThemePaint";
+
+const settingsSurface = {
+  "--spotlight-card-surface": "hsl(var(--card))",
+  "--spotlight-card-border": "hsl(var(--border))",
+  "--spotlight-card-shadow": "none",
+} as CSSProperties;
+
+function SettingsPanel({
+  light,
+  children,
+}: {
+  light: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <SpotlightCard
+      className="min-w-0"
+      theme={light ? "light" : "dark"}
+      spotlightColor="hsl(var(--primary))"
+      intensity={light ? 0.1 : 0.16}
+      softness={0.78}
+      spotlightSize={280}
+      borderGlow={0.45}
+      flare={false}
+      grain={0}
+      style={settingsSurface}
+    >
+      {children}
+    </SpotlightCard>
+  );
+}
 
 export default function SettingsClient() {
   const [activeTab, setActiveTab] = useState("general");
+  const { light } = useThemePaint();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -317,19 +351,19 @@ export default function SettingsClient() {
 
   if (loading || settingsQuery.isLoading) {
     return (
-      <PageShell variant="admin">
-        <div className="max-w-4xl mx-auto flex justify-center items-center min-h-[400px]">
+      <main className="relative z-0 min-h-screen py-8">
+        <PageShell variant="admin" className="flex min-h-[400px] items-center justify-center">
           <LoadingSpinner size="lg" />
-        </div>
-      </PageShell>
+        </PageShell>
+      </main>
     );
   }
 
   return (
-    <PageShell variant="admin">
-      <div className="max-w-7xl mx-auto">
+    <main className="relative z-0 min-h-screen py-8">
+      <PageShell variant="admin">
         <div className="mb-6 sm:mb-8">
-          <h1 className="type-h1">
+          <h1 className="text-2xl sm:text-3xl md:text-4xl font-normal tracking-[-0.03em] font-heading">
             Instance Settings
           </h1>
           <p className="text-muted-foreground mt-2 text-sm sm:text-base">
@@ -402,10 +436,11 @@ export default function SettingsClient() {
             </TabsTrigger>
           </TabsList>
 
-          <form onSubmit={handleSubmit} className="min-w-0 space-y-5">
-            <TabsContent value="general">
+          <form onSubmit={handleSubmit} className="min-w-0">
+            <SettingsPanel light={light}>
+            <TabsContent value="general" className="mt-0">
               <BentoGrid columns={2}>
-                <BentoCard size="full" index={0} accent>
+                <BentoCard size="full" index={0} accent className="border-0 bg-transparent shadow-none">
                   <BentoCardHeader>
                     <h2 className="text-xl font-semibold font-heading">General</h2>
                   </BentoCardHeader>
@@ -441,7 +476,7 @@ export default function SettingsClient() {
               </BentoGrid>
             </TabsContent>
 
-            <TabsContent value="federation">
+            <TabsContent value="federation" className="mt-0">
               <BentoGrid columns={2}>
                 <BentoCard size="full" index={0} accent>
                   <BentoCardHeader>
@@ -550,9 +585,9 @@ export default function SettingsClient() {
               </BentoGrid>
             </TabsContent>
 
-            <TabsContent value="appearance">
+            <TabsContent value="appearance" className="mt-0">
               <BentoGrid columns={2}>
-                <BentoCard size="full" index={0} accent>
+                <BentoCard size="full" index={0} accent className="border-0 bg-transparent shadow-none">
                   <BentoCardHeader>
                     <h2 className="text-xl font-semibold font-heading">Appearance</h2>
                   </BentoCardHeader>
@@ -591,9 +626,9 @@ export default function SettingsClient() {
               </BentoGrid>
             </TabsContent>
 
-            <TabsContent value="follow">
+            <TabsContent value="follow" className="mt-0">
               <BentoGrid columns={2}>
-                <BentoCard size="full" index={0} accent>
+                <BentoCard size="full" index={0} accent className="border-0 bg-transparent shadow-none">
                   <BentoCardHeader>
                     <h2 className="text-xl font-semibold font-heading">Follow</h2>
                   </BentoCardHeader>
@@ -675,9 +710,9 @@ export default function SettingsClient() {
               </BentoGrid>
             </TabsContent>
 
-            <TabsContent value="email">
+            <TabsContent value="email" className="mt-0">
               <BentoGrid columns={2}>
-                <BentoCard size="full" index={0} accent>
+                <BentoCard size="full" index={0} accent className="border-0 bg-transparent shadow-none">
                   <BentoCardHeader>
                     <h2 className="text-xl font-semibold font-heading">Email Settings</h2>
                   </BentoCardHeader>
@@ -721,9 +756,9 @@ export default function SettingsClient() {
               </BentoGrid>
             </TabsContent>
 
-            <TabsContent value="security">
+            <TabsContent value="security" className="mt-0">
               <BentoGrid columns={2}>
-                <BentoCard size="full" index={0} accent>
+                <BentoCard size="full" index={0} accent className="border-0 bg-transparent shadow-none">
                   <BentoCardHeader>
                     <h2 className="text-xl font-semibold font-heading">Security</h2>
                   </BentoCardHeader>
@@ -791,15 +826,15 @@ export default function SettingsClient() {
               </BentoGrid>
             </TabsContent>
 
-            <TabsContent value="users">
+            <TabsContent value="users" className="mt-0">
               <UsersTab />
             </TabsContent>
 
-            <TabsContent value="features">
+            <TabsContent value="features" className="mt-0">
               <FeaturesTab />
             </TabsContent>
 
-            <TabsContent value="analytics">
+            <TabsContent value="analytics" className="mt-0">
               <div className="space-y-4">
                 <div>
                   <h2 className="text-xl font-semibold font-heading">Analytics</h2>
@@ -815,9 +850,9 @@ export default function SettingsClient() {
               </div>
             </TabsContent>
 
-            <TabsContent value="ai">
+            <TabsContent value="ai" className="mt-0">
               <BentoGrid columns={2}>
-                <BentoCard size="full" index={0} accent>
+                <BentoCard size="full" index={0} accent className="border-0 bg-transparent shadow-none">
                   <BentoCardHeader>
                     <h2 className="text-xl font-semibold font-heading">AI Writer Settings</h2>
                     <p className="text-sm text-muted-foreground mt-1">
@@ -934,15 +969,16 @@ export default function SettingsClient() {
             </TabsContent>
 
             {activeTab !== "follow" && activeTab !== "security" && (
-              <div className="flex justify-end rounded-lg border border-border bg-card p-4">
+              <div className="flex justify-end border-t border-border px-6 py-4">
                 <Button type="submit" disabled={saving}>
                   {saving ? "Saving..." : "Save Settings"}
                 </Button>
               </div>
             )}
+            </SettingsPanel>
           </form>
         </Tabs>
-      </div>
-    </PageShell>
+      </PageShell>
+    </main>
   );
 }

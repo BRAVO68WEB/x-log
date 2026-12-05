@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
 import { postsApi } from "@/lib/api";
+import { PageShell } from "@/components/layout/PageShell";
 import { useAuth } from "@/hooks/useAuth";
 import {
   Plus,
@@ -21,9 +22,6 @@ import {
   Send,
 } from "lucide-react";
 import { withCsrf } from "@/lib/csrf";
-import { BentoGrid } from "@/components/ui/bento-grid";
-import { Stat } from "@/components/bento/Stat";
-import { PageShell } from "@/components/layout/PageShell";
 
 type FilterTab = "all" | "drafts" | "scheduled" | "published";
 
@@ -177,12 +175,10 @@ export default function DraftsClient() {
   const publishedCount = allPosts.filter((p) => !!p.published_at).length;
 
   return (
-    <PageShell variant="list">
-      <div className="max-w-3xl mx-auto">
-        <div className="flex items-center justify-between mb-6">
-          <div>
-            <h1 className="type-h1">My Posts</h1>
-          </div>
+    <main className="min-h-screen py-8">
+      <PageShell variant="list">
+        <div className="mb-6 flex items-center justify-between gap-3">
+          <h1 className="type-h1">My Posts</h1>
           <div className="flex gap-2">
             <Button type="button" variant="outline" onClick={() => setImportOpen(true)}>
               Import MD
@@ -195,11 +191,18 @@ export default function DraftsClient() {
           </div>
         </div>
 
-        <BentoGrid columns={3} density="compact" className="mb-6">
-          <Stat label="Drafts" value={draftCount} index={0} />
-          <Stat label="Scheduled" value={scheduledCount} index={1} />
-          <Stat label="Published" value={publishedCount} index={2} />
-        </BentoGrid>
+        <dl className="mb-6 grid grid-cols-3 gap-3">
+          {[
+            ["Drafts", draftCount],
+            ["Scheduled", scheduledCount],
+            ["Published", publishedCount],
+          ].map(([label, value]) => (
+            <div key={label} className="rounded-lg border border-border bg-card px-4 py-3">
+              <dt className="type-kicker">{label}</dt>
+              <dd className="mt-1 font-heading text-2xl font-normal tracking-[-0.03em]">{value}</dd>
+            </div>
+          ))}
+        </dl>
 
         {importOpen && (
           <div className="mb-6 rounded-lg border border-border bg-card p-4 space-y-3">
@@ -471,7 +474,7 @@ export default function DraftsClient() {
             )}
           </div>
         )}
-      </div>
-    </PageShell>
+      </PageShell>
+    </main>
   );
 }

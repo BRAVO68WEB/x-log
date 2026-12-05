@@ -6,6 +6,24 @@ interface TocItem {
   id: string;
   text: string;
   level: number;
+  minutes: number;
+}
+
+function plainText(html: string) {
+  return html
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&[a-z#0-9]+;/gi, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function minutesFor(text: string) {
+  const words = plainText(text).split(" ").filter(Boolean).length;
+  return Math.max(1, Math.round(words / 220));
+}
+
+export function readingMinutes(html: string) {
+  return minutesFor(html);
 }
 
 export function TableOfContents({ contentHtml }: { contentHtml: string }) {
@@ -17,13 +35,15 @@ export function TableOfContents({ contentHtml }: { contentHtml: string }) {
     const parser = new DOMParser();
     const doc = parser.parseFromString(contentHtml, "text/html");
     const items: TocItem[] = [];
-    doc.querySelectorAll("h1, h2, h3, h4, h5, h6").forEach((el) => {
+    const parts = contentHtml.split(/(?=<h[1-6]\b)/i).filter((part) => /^<h[1-6]\b/i.test(part));
+    doc.querySelectorAll("h1, h2, h3, h4, h5, h6").forEach((el, index) => {
       const id = el.getAttribute("id");
       if (id) {
         items.push({
           id,
           text: el.textContent || "",
           level: parseInt(el.tagName[1], 10),
+          minutes: minutesFor(parts[index] || ""),
         });
       }
     });
@@ -31,7 +51,7 @@ export function TableOfContents({ contentHtml }: { contentHtml: string }) {
   }, [contentHtml]);
 
   useEffect(() => {
-    if (headings.length < 2) return;
+    if (headings.length < 1) return;
 
     observerRef.current?.disconnect();
 
@@ -57,16 +77,14 @@ export function TableOfContents({ contentHtml }: { contentHtml: string }) {
     return () => observer.disconnect();
   }, [headings]);
 
-  if (headings.length < 2) return null;
+  if (headings.length < 1) return null;
 
   const minLevel = Math.min(...headings.map((h) => h.level));
 
   return (
     <nav aria-label="Table of contents">
-      <h2 className="text-sm font-semibold text-foreground mb-3 uppercase tracking-wide">
-        On this page
-      </h2>
-      <ul className="space-y-1 text-sm">
+      <h2 className="mb-4 text-sm font-medium text-foreground">On this page</h2>
+      <ul className="space-y-3 border-l border-border pl-4 text-sm">
         {headings.map((h) => (
           <li key={h.id} style={{ paddingLeft: `${(h.level - minLevel) * 12}px` }}>
             <a
@@ -75,17 +93,19 @@ export function TableOfContents({ contentHtml }: { contentHtml: string }) {
                 e.preventDefault();
                 document.getElementById(h.id)?.scrollIntoView({ behavior: "smooth" });
               }}
-              className={`block py-1 transition-colors leading-snug ${
+              className={`flex items-baseline justify-between gap-3 py-0.5 leading-snug transition-colors ${
                 activeId === h.id
-                  ? "text-primary font-medium"
+                  ? "font-medium text-foreground"
                   : "text-muted-foreground hover:text-foreground"
               }`}
             >
-              {h.text}
+              <span>{h.text}</span>
+              <span className="shrink-0 text-xs text-muted-foreground">{h.minutes} min</span>
             </a>
           </li>
         ))}
       </ul>
+      <p className="mt-8 text-sm text-muted-foreground">{readingMinutes(contentHtml)} min read</p>
     </nav>
   );
 }

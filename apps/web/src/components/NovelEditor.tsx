@@ -23,8 +23,6 @@ import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import toast from "react-hot-toast";
 import { cn } from "@/lib/utils";
-import { PageShell } from "@/components/layout/PageShell";
-import { editorStatusLabel } from "@/lib/editor-status";
 import {
   CheckSquare,
   Code,
@@ -34,9 +32,9 @@ import {
   ImageIcon,
   List,
   ListOrdered,
+  Share2,
   Text,
   TextQuote,
-  Share2,
   Video,
   Table as TableIcon,
 } from "lucide-react";
@@ -274,9 +272,14 @@ async function uploadEditorImage(file: File): Promise<string> {
   return url;
 }
 
-function resolveNovelInitialContent(content?: JSONContent | string): JSONContent | undefined {
-  if (content == null || content === "") return undefined;
-  return typeof content === "string" ? undefined : content;
+function resolveNovelInitialContent(
+  content?: JSONContent | string
+): JSONContent | string | undefined {
+  if (content == null) return undefined;
+  if (typeof content === "string") {
+    return content.trim() === "" ? undefined : content;
+  }
+  return content;
 }
 
 interface EditorProps {
@@ -285,11 +288,7 @@ interface EditorProps {
   initialSummary?: string;
   initialHashtags?: string[];
   initialBannerUrl?: string;
-  onSave?: (
-    content: JSONContent | string,
-    markdown: string,
-    meta?: { bannerUrl?: string; title?: string; summary?: string; hashtags?: string[] }
-  ) => void;
+  onSave?: (content: JSONContent | string, markdown: string, bannerUrl?: string) => void;
   onPublish?: (
     content: JSONContent | string,
     markdown: string,
@@ -299,8 +298,7 @@ interface EditorProps {
     summary?: string
   ) => void;
   saving?: boolean;
-  savedAt?: Date | null;
-  published?: boolean;
+  statusLabel?: string;
   publishLabel?: string;
   showAIToolbar?: boolean;
   sidebar?: React.ReactNode;
@@ -439,8 +437,7 @@ export default function Editor({
   onSave,
   onPublish,
   saving = false,
-  savedAt = null,
-  published = false,
+  statusLabel,
   publishLabel = "Publish",
   showAIToolbar = true,
   sidebar,
@@ -545,13 +542,8 @@ export default function Editor({
     if (!editor || !onSave) return;
     const json = editor.getJSON();
     const markdown = editorMarkdown(editor);
-    onSave(json, markdown, {
-      bannerUrl: bannerUrl || undefined,
-      title: title || "Untitled",
-      summary: summary || undefined,
-      hashtags,
-    });
-  }, [editor, onSave, bannerUrl, title, summary, hashtags]);
+    onSave(json, markdown, bannerUrl || undefined);
+  }, [editor, onSave, bannerUrl]);
 
   const handlePublish = useCallback(() => {
     if (!editor || !onPublish) return;
@@ -605,10 +597,9 @@ export default function Editor({
 
   const slashRect = slashMenu?.clientRect?.() ?? null;
 
-  const statusLabel = editorStatusLabel({ saving, savedAt, published });
-
   return (
-      <PageShell variant="write" as="div">
+    <div>
+      <div className="max-w-7xl mx-auto px-3 sm:px-6 py-4 sm:py-8">
         <div className="mb-6 sm:mb-8">
           <input
             type="text"
@@ -791,9 +782,9 @@ export default function Editor({
             </div>
           )}
               <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-3 px-3 sm:px-4 py-3 border-t border-border bg-accent/50">
-                <div className="text-center text-xs text-muted-foreground sm:text-left sm:text-sm">
-                  <p>{statusLabel}</p>
-                  <p>{editor?.storage.characterCount.characters() || 0} characters</p>
+                <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-center text-xs text-muted-foreground sm:justify-start sm:text-left sm:text-sm">
+                  <span>{editor?.storage.characterCount.characters() || 0} characters</span>
+                  {statusLabel ? <span className="text-foreground">{statusLabel}</span> : null}
                 </div>
                 <div className="flex flex-col-reverse sm:flex-row gap-2 sm:gap-3 w-full sm:w-auto">
                   <Button
@@ -821,6 +812,7 @@ export default function Editor({
           </aside>
         )}
         </div>
-    </PageShell>
+      </div>
+    </div>
   );
 }
