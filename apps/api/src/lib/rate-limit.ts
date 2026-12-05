@@ -46,7 +46,7 @@ export function checkRateLimit(
 
 /**
  * Client address for rate limits.
- * hops <= 0 uses the socket address only.
+ * hops <= 0 uses the socket address only. X-Real-IP is never read.
  * hops >= 1 trusts CF-Connecting-IP, else the X-Forwarded-For entry that
  * many hops back from the right (the proxy-appended client, not the left-most
  * attacker-supplied value). The proxy must strip inbound forwarding headers.

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { headersForBackendProxy, platformIp } from "@/lib/proxy-headers";
 
 const BACKEND_API_URL =
   process.env.BACKEND_API_URL || process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080";
@@ -62,26 +63,17 @@ async function proxyRequest(
     }
   }
 
-  // Forward headers (excluding host and connection)
-  const headers = new Headers();
-  request.headers.forEach((value, key) => {
-    // Skip headers that shouldn't be forwarded
-    const lowerKey = key.toLowerCase();
-    if (!["host", "connection", "content-length"].includes(lowerKey)) {
-      // For multipart/form-data, let fetch set the boundary automatically
-      if (lowerKey === "content-type" && contentType?.includes("multipart/form-data")) {
-        // Don't set content-type for form-data, fetch will set it with boundary
-      } else {
-        headers.set(key, value);
-      }
-    }
-  });
+  const headers = headersForBackendProxy(request.headers, platformIp(request));
+  if (contentType?.includes("multipart/form-data")) {
+    headers.delete("content-type");
+  }
 
   try {
     const response = await fetch(url, {
       method,
       headers,
       body,
+      signal: AbortSignal.timeout(30_000),
     });
 
     // Handle redirects (301, 302, 303, 307, 308)
