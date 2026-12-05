@@ -32,6 +32,8 @@ export default function EditorClient({
 }: EditorClientProps) {
   const router = useRouter();
   const [saving, setSaving] = useState(false);
+  const [savedAt, setSavedAt] = useState<Date | null>(null);
+  const [saveFailed, setSaveFailed] = useState(false);
   const [postId, setPostId] = useState<string | null>(initialPostId || null);
   const [editorKey, setEditorKey] = useState(0);
   const [content, setContent] = useState(initialContent);
@@ -113,6 +115,7 @@ export default function EditorClient({
   ) => {
     try {
       setSaving(true);
+      setSaveFailed(false);
       if (postId) {
         await updateMutation.mutateAsync({
           id: postId,
@@ -133,8 +136,10 @@ export default function EditorClient({
         });
         setPostId(post.id);
       }
+      setSavedAt(new Date());
       toast.success("Draft saved!");
     } catch (error) {
+      setSaveFailed(true);
       console.error("Failed to save draft:", error);
       toast.error(`Failed to save: ${error instanceof Error ? error.message : "Unknown error"}`);
     } finally {
@@ -152,6 +157,7 @@ export default function EditorClient({
   ) => {
     try {
       setSaving(true);
+      setSaveFailed(false);
 
       let id = postId;
 
@@ -190,12 +196,26 @@ export default function EditorClient({
       toast.success(isPublished ? "Post updated!" : "Post published!");
       router.push(`/post/${id}`);
     } catch (error) {
+      setSaveFailed(true);
       console.error("Failed to publish:", error);
       toast.error(`Failed to publish: ${error instanceof Error ? error.message : "Unknown error"}`);
     } finally {
       setSaving(false);
     }
   };
+
+  const savedClock = savedAt
+    ? savedAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+    : null;
+  const statusLabel = saving
+    ? "Saving"
+    : saveFailed
+      ? "Could not save"
+      : savedClock
+        ? `Saved ${savedClock}`
+        : isPublished
+          ? "Published"
+          : "Unpublished";
 
   return (
     <>
@@ -209,6 +229,7 @@ export default function EditorClient({
         onSave={handleSave}
         onPublish={handlePublish}
         saving={saving}
+        statusLabel={statusLabel}
         publishLabel={isPublished ? "Update" : "Publish"}
         sidebar={
           postId ? (

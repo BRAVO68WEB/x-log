@@ -2,7 +2,8 @@
 
 import * as React from "react";
 import { cn } from "@/lib/utils";
-import { motion, type HTMLMotionProps, type Variants } from "framer-motion";
+import { motion, useReducedMotion, type HTMLMotionProps, type Variants } from "framer-motion";
+import { motion as motionTokens } from "@/lib/motion";
 
 /* ------------------------------------------------------------------ */
 /*  BentoGrid                                                         */
@@ -10,6 +11,7 @@ import { motion, type HTMLMotionProps, type Variants } from "framer-motion";
 
 interface BentoGridProps extends React.HTMLAttributes<HTMLDivElement> {
   columns?: 2 | 3 | 4;
+  density?: "regular" | "compact";
 }
 
 const colClasses: Record<2 | 3 | 4, string> = {
@@ -18,11 +20,18 @@ const colClasses: Record<2 | 3 | 4, string> = {
   4: "md:grid-cols-4",
 };
 
-function BentoGrid({ columns = 3, className, children, ...props }: BentoGridProps) {
+function BentoGrid({
+  columns = 3,
+  density = "regular",
+  className,
+  children,
+  ...props
+}: BentoGridProps) {
   return (
     <div
       className={cn(
-        "grid grid-cols-1 auto-rows-auto gap-4",
+        "grid grid-cols-1 auto-rows-auto",
+        density === "compact" ? "gap-3" : "gap-4",
         "[grid-auto-flow:dense]",
         colClasses[columns],
         className
@@ -54,9 +63,9 @@ const cardVariants: Variants = {
   visible: (i: number) => ({
     opacity: 1,
     transition: {
-      delay: i * 0.06,
-      duration: 0.4,
-      ease: "easeOut" as const,
+      delay: Math.min(i, motionTokens.staggerSteps) * (motionTokens.staggerMs / 1000),
+      duration: motionTokens.durationEnter / 1000,
+      ease: motionTokens.easeOut,
     },
   }),
 };
@@ -76,13 +85,15 @@ function BentoCard({
   children,
   ...props
 }: BentoCardProps) {
+  const reduced = useReducedMotion();
+  const step = Math.min(index, motionTokens.staggerSteps);
   return (
     <motion.div
       variants={cardVariants}
-      initial="hidden"
-      whileInView="visible"
+      initial={reduced ? false : "hidden"}
+      whileInView={reduced ? undefined : "visible"}
       viewport={{ once: true, margin: "-40px" }}
-      custom={index}
+      custom={step}
       className={cn(
         "relative rounded-lg border border-border bg-card text-card-foreground overflow-hidden",
         sizeClasses[size],

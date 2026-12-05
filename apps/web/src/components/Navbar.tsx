@@ -26,6 +26,7 @@ import {
 } from "react-icons/fa6";
 import type { IconType } from "react-icons";
 import { useQuery } from "react-query";
+import { NeonSign } from "@/components/motion/Signage";
 
 export function Navbar() {
   const pathname = usePathname();
@@ -111,8 +112,20 @@ export function Navbar() {
 
   const allNavItems = [...publicNavItems, ...(isAuthenticated ? authNavItems : [])];
 
-  // Desktop: core icons only (rest in account menu is too heavy); keep full set but hide overflow on small screens
-  const desktopNavItems = allNavItems;
+  const desktopNavItems = [
+    publicNavItems[1],
+    ...(isAuthenticated
+      ? authNavItems.filter((item) => item.href === "/editor" || item.href === "/notifications")
+      : []),
+  ];
+
+  const accountOverflow = authNavItems.filter(
+    (item) =>
+      item.href !== "/editor" &&
+      item.href !== "/notifications" &&
+      item.href !== "/profile" &&
+      item.href !== "/settings"
+  );
 
   const accountProfileHref = user?.username ? `/u/${user.username}` : "/profile";
 
@@ -174,13 +187,11 @@ export function Navbar() {
       <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
         <div className="flex justify-between items-center h-14 sm:h-16 gap-2">
           <div className="flex min-w-0 items-center gap-2 sm:gap-4">
-            <Link href="/" className="flex shrink-0 items-center">
-              <span className="text-xl sm:text-2xl md:text-3xl font-normal leading-none font-heading tracking-[-0.04em] text-foreground">
-                x-log
-              </span>
+            <Link href="/" className="flex shrink-0 items-center" aria-label="x-log">
+              <NeonSign text="x-log" className="h-8 w-[4.75rem] sm:h-9 sm:w-24" />
             </Link>
             {/* Desktop / tablet icon rail */}
-            <div className="hidden md:flex min-w-0 items-center gap-0.5 overflow-x-auto scrollbar-none max-w-[min(100vw-12rem,42rem)]">
+            <div className="hidden md:flex items-center gap-0.5">
               {desktopNavItems.map((item) => (
                 <NavLink key={item.href} {...item} compact />
               ))}
@@ -266,6 +277,17 @@ export function Navbar() {
                   ))}
                   <Separator className="my-2" />
                 </div>
+
+                {isAuthenticated && (
+                  <div className="hidden space-y-0.5 md:block">
+                    {accountOverflow.map((item) => (
+                      <NavLink key={item.href} {...item} />
+                    ))}
+                    <NavLink href="/profile" label="Edit profile" icon={FaUser} />
+                    <NavLink href="/settings" label="Settings" icon={FaGear} />
+                    <Separator className="my-2" />
+                  </div>
+                )}
 
                 {isAuthenticated ? (
                   <>
