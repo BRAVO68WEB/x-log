@@ -8,13 +8,13 @@ import { Button } from "@/components/ui/button";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { Separator } from "@/components/ui/separator";
 import { ThemeToggle } from "./ThemeToggle";
+import { BrandMark } from "@/components/brand/BrandMark";
 import { cn } from "@/lib/utils";
 import {
   FaBell,
   FaBoxArchive,
   FaChartSimple,
   FaGear,
-  FaHouse,
   FaMagnifyingGlass,
   FaNewspaper,
   FaPen,
@@ -26,6 +26,12 @@ import {
 } from "react-icons/fa6";
 import type { IconType } from "react-icons";
 import { useQuery } from "react-query";
+
+type NavItem = {
+  href: string;
+  label: string;
+  icon: IconType;
+};
 
 export function Navbar() {
   const pathname = usePathname();
@@ -50,12 +56,10 @@ export function Navbar() {
   );
   const unread = unreadQuery.data?.count || 0;
 
-  // Close mobile menu on route change
   useEffect(() => {
     setMenuOpen(false);
   }, [pathname]);
 
-  // Outside click + Escape
   useEffect(() => {
     if (!menuOpen) return;
     const onKey = (e: KeyboardEvent) => {
@@ -86,45 +90,36 @@ export function Navbar() {
     return null;
   }
 
-  const publicNavItems: Array<{
-    href: string;
-    label: string;
-    icon: IconType;
-  }> = [
-    { href: "/", label: "Home", icon: FaHouse },
-    { href: "/search", label: "Search", icon: FaMagnifyingGlass },
-  ];
-
-  const authNavItems = [
-    { href: "/following", label: "Following", icon: FaNewspaper },
-    { href: "/editor", label: "Write", icon: FaPen },
-    { href: "/drafts", label: "My Posts", icon: FaFileLines },
-    { href: "/notifications", label: "Notifications", icon: FaBell },
-    { href: "/snippets", label: "Snippets", icon: FaCode },
-    { href: "/links", label: "Links", icon: FaLink },
-    { href: "/bookmarks", label: "Bookmarks", icon: FaBookmark },
-    { href: "/assets", label: "Assets", icon: FaBoxArchive },
-    { href: "/analytics", label: "Analytics", icon: FaChartSimple },
-    { href: "/profile", label: "Profile", icon: FaUser },
-    { href: "/settings", label: "Settings", icon: FaGear },
-  ];
-
-  const allNavItems = [...publicNavItems, ...(isAuthenticated ? authNavItems : [])];
-
-  // Desktop: core icons only (rest in account menu is too heavy); keep full set but hide overflow on small screens
-  const desktopNavItems = allNavItems;
+  const primaryItems: NavItem[] = [{ href: "/search", label: "Search", icon: FaMagnifyingGlass }];
+  if (isAuthenticated) {
+    primaryItems.push(
+      { href: "/editor", label: "Write", icon: FaPen },
+      { href: "/notifications", label: "Notifications", icon: FaBell }
+    );
+  }
 
   const accountProfileHref = user?.username ? `/u/${user.username}` : "/profile";
+  const overflowItems: NavItem[] = isAuthenticated
+    ? [
+        { href: "/following", label: "Following", icon: FaNewspaper },
+        { href: "/drafts", label: "My Posts", icon: FaFileLines },
+        { href: "/snippets", label: "Snippets", icon: FaCode },
+        { href: "/links", label: "Links", icon: FaLink },
+        { href: "/bookmarks", label: "Bookmarks", icon: FaBookmark },
+        { href: "/assets", label: "Assets", icon: FaBoxArchive },
+        { href: "/analytics", label: "Analytics", icon: FaChartSimple },
+        { href: accountProfileHref, label: "Public profile", icon: FaUser },
+        { href: "/profile", label: "Edit profile", icon: FaUser },
+        { href: "/settings", label: "Settings", icon: FaGear },
+      ]
+    : [];
 
   const NavLink = ({
     href,
     label,
     icon: Icon,
     compact,
-  }: {
-    href: string;
-    label: string;
-    icon: IconType;
+  }: NavItem & {
     compact?: boolean;
   }) => {
     const active = pathname === href || (href !== "/" && pathname.startsWith(href + "/"));
@@ -154,7 +149,7 @@ export function Navbar() {
         href={href}
         onClick={() => setMenuOpen(false)}
         className={cn(
-          "flex items-center gap-3 rounded-md px-3 py-2.5 text-sm transition-colors hover:bg-accent min-h-11",
+          "flex min-h-11 items-center gap-3 rounded-md px-3 py-2.5 text-sm transition-colors hover:bg-accent",
           active && "bg-secondary font-medium"
         )}
       >
@@ -170,25 +165,21 @@ export function Navbar() {
   };
 
   return (
-    <nav className="sticky top-0 z-50 border-b border-border bg-background/95 backdrop-blur-sm supports-[backdrop-filter]:bg-background/85 pt-[env(safe-area-inset-top)]">
-      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
-        <div className="flex justify-between items-center h-14 sm:h-16 gap-2">
+    <nav className="sticky top-0 z-50 border-b border-border bg-background/95 pt-[env(safe-area-inset-top)] backdrop-blur-sm supports-[backdrop-filter]:bg-background/85">
+      <div className="mx-auto max-w-7xl px-3 sm:px-6 lg:px-8">
+        <div className="flex h-14 items-center justify-between gap-2 sm:h-16">
           <div className="flex min-w-0 items-center gap-2 sm:gap-4">
             <Link href="/" className="flex shrink-0 items-center">
-              <span className="text-xl sm:text-2xl md:text-3xl font-normal leading-none font-heading tracking-[-0.04em] text-foreground">
-                x-log
-              </span>
+              <BrandMark variant="nav" />
             </Link>
-            {/* Desktop / tablet icon rail */}
-            <div className="hidden md:flex min-w-0 items-center gap-0.5 overflow-x-auto scrollbar-none max-w-[min(100vw-12rem,42rem)]">
-              {desktopNavItems.map((item) => (
+            <div className="hidden min-w-0 items-center gap-0.5 md:flex">
+              {primaryItems.map((item) => (
                 <NavLink key={item.href} {...item} compact />
               ))}
             </div>
           </div>
 
           <div className="relative flex items-center gap-1.5 sm:gap-2" ref={menuRef}>
-            {/* Quick write on mobile when logged in */}
             {isAuthenticated && (
               <Link href="/editor" className="md:hidden">
                 <Button variant="ghost" size="icon" className="h-9 w-9" aria-label="Write">
@@ -225,13 +216,13 @@ export function Navbar() {
               )}
             </button>
 
-            {/* Desktop account control */}
             <button
               type="button"
-              className="hidden md:inline-flex h-9 w-9 items-center justify-center rounded-md border border-border text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+              className="hidden h-9 w-9 items-center justify-center rounded-md border border-border text-muted-foreground transition-colors hover:bg-accent hover:text-foreground md:inline-flex"
               onClick={() => setMenuOpen(!menuOpen)}
               aria-label={menuOpen ? "Close account menu" : "Open account menu"}
               aria-expanded={menuOpen}
+              aria-controls="mobile-nav-menu"
             >
               {isAuthenticated && user ? (
                 <Avatar className="h-7 w-7">
@@ -251,7 +242,7 @@ export function Navbar() {
             {menuOpen && (
               <div
                 id="mobile-nav-menu"
-                className="absolute right-0 top-11 sm:top-12 w-[min(100vw-1.5rem,18rem)] max-h-[min(80vh,32rem)] overflow-y-auto rounded-lg border border-border bg-card p-2 shadow-lg overscroll-contain"
+                className="absolute right-0 top-11 max-h-[min(80vh,32rem)] w-[min(100vw-1.5rem,18rem)] overflow-y-auto overscroll-contain rounded-lg border border-border bg-popover p-2 backdrop-blur-md sm:top-12"
               >
                 <div className="flex items-center justify-between gap-3 rounded-md px-3 py-2">
                   <span className="text-sm text-muted-foreground">Theme</span>
@@ -259,49 +250,35 @@ export function Navbar() {
                 </div>
                 <Separator className="my-2" />
 
-                {/* Mobile: full nav list */}
-                <div className="md:hidden space-y-0.5 pb-2">
-                  {allNavItems.map((item) => (
+                <div className="space-y-0.5 pb-2 md:hidden">
+                  {primaryItems.map((item) => (
                     <NavLink key={item.href} {...item} />
                   ))}
-                  <Separator className="my-2" />
+                  {overflowItems.length > 0 && <Separator className="my-2" />}
                 </div>
 
+                {overflowItems.length > 0 && (
+                  <div className="space-y-0.5 pb-2">
+                    {overflowItems.map((item) => (
+                      <NavLink key={item.href} {...item} />
+                    ))}
+                  </div>
+                )}
+
                 {isAuthenticated ? (
-                  <>
-                    <Link
-                      href={accountProfileHref}
-                      onClick={() => setMenuOpen(false)}
-                      className="flex items-center gap-3 rounded-md px-3 py-2.5 transition-colors hover:bg-accent min-h-11"
-                    >
-                      <Avatar className="h-8 w-8">
-                        {user?.avatar_url ? (
-                          <AvatarImage src={user.avatar_url} alt={user.username || ""} />
-                        ) : (
-                          <AvatarFallback className="text-xs">
-                            {user?.username?.[0]?.toUpperCase()}
-                          </AvatarFallback>
-                        )}
-                      </Avatar>
-                      <div className="min-w-0">
-                        <div className="truncate text-sm font-medium">{user?.username}</div>
-                        <div className="text-xs text-muted-foreground">View profile</div>
-                      </div>
-                    </Link>
-                    <Button
-                      variant="ghost"
-                      className="mt-1 w-full justify-start min-h-11"
-                      onClick={() => {
-                        setMenuOpen(false);
-                        logout();
-                      }}
-                    >
-                      Logout
-                    </Button>
-                  </>
+                  <Button
+                    variant="ghost"
+                    className="mt-1 min-h-11 w-full justify-start"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      logout();
+                    }}
+                  >
+                    Sign out
+                  </Button>
                 ) : (
                   <Link href="/login" onClick={() => setMenuOpen(false)}>
-                    <Button variant="ghost" className="w-full justify-start min-h-11">
+                    <Button variant="ghost" className="min-h-11 w-full justify-start">
                       Login
                     </Button>
                   </Link>
