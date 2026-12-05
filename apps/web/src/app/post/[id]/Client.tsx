@@ -16,11 +16,13 @@ import { useMutation } from "react-query";
 import { useAuth } from "@/hooks/useAuth";
 import { postsApi } from "@/lib/api";
 import { AnalyticsBeacon } from "@/components/AnalyticsBeacon";
+import { renderPostBodySync } from "@xlog/markdown";
 
 interface Post {
   id: string;
   title: string;
   content_html: string;
+  content_markdown?: string | null;
   banner_url?: string | null;
   published_at: string | null;
   hashtags: string[];
@@ -126,6 +128,11 @@ export default function PostClient(props: { params: Promise<{ id: string }> }) {
     );
   }
 
+  const bodyHtml = renderPostBodySync({
+    content_html: post.content_html,
+    content_markdown: post.content_markdown,
+  });
+
   return (
     <main className="min-h-screen py-8 px-4">
       <AnalyticsBeacon path={`/post/${post.id}`} postId={post.id} />
@@ -200,10 +207,10 @@ export default function PostClient(props: { params: Promise<{ id: string }> }) {
             )}
             {/* Mobile ToC: shown inline above content */}
             <div className="lg:hidden mb-6">
-              <TableOfContents contentHtml={post.content_html} />
+              <TableOfContents contentHtml={bodyHtml} />
             </div>
             <MermaidRenderer
-              contentHtml={post.content_html}
+              contentHtml={bodyHtml}
               className="prose prose-lg max-w-none"
             />
             {post.hashtags && post.hashtags.length > 0 && (
@@ -225,7 +232,7 @@ export default function PostClient(props: { params: Promise<{ id: string }> }) {
         {/* Desktop ToC sidebar */}
         <aside className="hidden lg:block w-64 shrink-0">
           <div className="sticky top-24">
-            <TableOfContents contentHtml={post.content_html} />
+            <TableOfContents contentHtml={bodyHtml} />
           </div>
         </aside>
       </div>
