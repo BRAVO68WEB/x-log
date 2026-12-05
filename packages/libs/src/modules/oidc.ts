@@ -86,10 +86,10 @@ export class OIDCClient {
   constructor(config?: Partial<OIDCConfig>) {
     const env = getEnv();
     this.config = {
-      clientId: config?.clientId || env.OIDC_CLIENT_ID,
-      clientSecret: config?.clientSecret || env.OIDC_CLIENT_SECRET,
-      redirectUri: config?.redirectUri || env.OIDC_REDIRECT_URI,
-      discoveryUrl: config?.discoveryUrl || env.OIDC_DISCOVERY_URL,
+      clientId: config?.clientId || env.OIDC_CLIENT_ID || "",
+      clientSecret: config?.clientSecret || env.OIDC_CLIENT_SECRET || "",
+      redirectUri: config?.redirectUri || env.OIDC_REDIRECT_URI || "",
+      discoveryUrl: config?.discoveryUrl || env.OIDC_DISCOVERY_URL || "",
       scope: config?.scope || "openid email profile",
     };
   }

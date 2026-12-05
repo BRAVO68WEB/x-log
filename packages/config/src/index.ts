@@ -46,10 +46,14 @@ const envSchema = z.object({
   MAX_LOCAL_AUTHORS: z.coerce.number().int().min(1).max(1000).default(10),
   PORT: z.string().transform(Number).prefault("8080"),
   NEXT_PUBLIC_API_URL: z.string().default("http://localhost:8080"),
-  OIDC_CLIENT_ID: z.string().min(1),
-  OIDC_CLIENT_SECRET: z.string().min(1),
-  OIDC_REDIRECT_URI: z.string().min(1),
-  OIDC_DISCOVERY_URL: z.string().min(1),
+  /**
+   * Web password login works without these. All four must be set together
+   * before the OIDC login routes will run. Production still requires them.
+   */
+  OIDC_CLIENT_ID: z.string().min(1).optional(),
+  OIDC_CLIENT_SECRET: z.string().min(1).optional(),
+  OIDC_REDIRECT_URI: z.string().min(1).optional(),
+  OIDC_DISCOVERY_URL: z.string().min(1).optional(),
 
   // First-party analytics (also gated by feature flag "analytics")
   ANALYTICS_SALT: z.string().optional(),
@@ -134,6 +138,11 @@ export function getEnv(): Env {
     } else if (parsed.NODE_ENV === "production") {
       throw new Error("DATA_ENCRYPTION_KEY is required in production");
     }
+    if (parsed.NODE_ENV === "production" && !isWebOidcConfigured(parsed)) {
+      throw new Error(
+        "OIDC_CLIENT_ID, OIDC_CLIENT_SECRET, OIDC_REDIRECT_URI, and OIDC_DISCOVERY_URL are required in production"
+      );
+    }
     env = parsed;
   }
   return env;
@@ -151,4 +160,16 @@ export type { AssertUrlOptions, SafeFetchOptions } from "./safe-url";
 
 export function validateEnv(): void {
   getEnv();
+}
+
+/** True only when web OIDC login has a client id, secret, redirect, and discovery URL. */
+export function isWebOidcConfigured(
+  value: Pick<Env, "OIDC_CLIENT_ID" | "OIDC_CLIENT_SECRET" | "OIDC_REDIRECT_URI" | "OIDC_DISCOVERY_URL">
+): boolean {
+  return Boolean(
+    value.OIDC_CLIENT_ID &&
+      value.OIDC_CLIENT_SECRET &&
+      value.OIDC_REDIRECT_URI &&
+      value.OIDC_DISCOVERY_URL
+  );
 }
