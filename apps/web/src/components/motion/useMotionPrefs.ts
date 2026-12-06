@@ -7,6 +7,8 @@ export interface MotionPrefs {
   hidden: boolean;
   saveData: boolean;
   webgl2: boolean;
+  coarsePointer: boolean;
+  smallScreen: boolean;
   ready: boolean;
 }
 
@@ -15,6 +17,8 @@ const initial: MotionPrefs = {
   hidden: false,
   saveData: false,
   webgl2: false,
+  coarsePointer: false,
+  smallScreen: false,
   ready: false,
 };
 
@@ -32,6 +36,8 @@ export function useMotionPrefs(): MotionPrefs {
 
   useEffect(() => {
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const coarse = window.matchMedia("(pointer: coarse)");
+    const small = window.matchMedia("(max-width: 640px)");
     const update = () => {
       const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
       setState({
@@ -39,14 +45,20 @@ export function useMotionPrefs(): MotionPrefs {
         hidden: document.hidden,
         saveData: Boolean(connection?.saveData),
         webgl2: detectWebGL2(),
+        coarsePointer: coarse.matches,
+        smallScreen: small.matches,
         ready: true,
       });
     };
     update();
     reduce.addEventListener("change", update);
+    coarse.addEventListener("change", update);
+    small.addEventListener("change", update);
     document.addEventListener("visibilitychange", update);
     return () => {
       reduce.removeEventListener("change", update);
+      coarse.removeEventListener("change", update);
+      small.removeEventListener("change", update);
       document.removeEventListener("visibilitychange", update);
     };
   }, []);

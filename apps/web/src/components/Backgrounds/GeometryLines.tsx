@@ -1,15 +1,22 @@
 "use client";
 
 import { useId } from "react";
+import { cn } from "@/lib/utils";
 
-export function GeometryLines() {
+export function GeometryLines({ motion = true }: { motion?: boolean }) {
   const id = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const patternId1 = `geo-diag-1-${id}`;
   const patternId2 = `geo-diag-2-${id}`;
   const maskId = `geo-mask-${id}`;
 
   return (
-    <svg aria-hidden="true" className="pointer-events-none absolute left-0 top-0 h-screen w-full">
+    <svg
+      aria-hidden="true"
+      className={cn(
+        "pointer-events-none absolute left-0 top-0 h-screen w-full",
+        !motion && "[&_.geo-dash]:animate-none"
+      )}
+    >
       <defs>
         {/* Diagonal lines going top-left to bottom-right */}
         <pattern id={patternId1} width="160" height="160" patternUnits="userSpaceOnUse">
