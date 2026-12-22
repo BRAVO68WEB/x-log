@@ -1,9 +1,12 @@
 import { cn } from "@/lib/utils";
 import type { ReactNode } from "react";
 
+/** Public reading column. Between max-w-5xl (64rem) and max-w-6xl (72rem). */
+export const publicColumnWidth = "max-w-[65rem]";
+
 const widths = {
   feed: "max-w-7xl",
-  profile: "max-w-6xl",
+  profile: publicColumnWidth,
   read: "max-w-6xl",
   write: "max-w-7xl",
   list: "max-w-3xl",
