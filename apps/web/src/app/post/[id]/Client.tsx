@@ -16,7 +16,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { postsApi } from "@/lib/api";
 import { AnalyticsBeacon } from "@/components/AnalyticsBeacon";
 import { renderPostBodySync } from "@xlog/markdown";
-import { PageShell } from "@/components/layout/PageShell";
+import { PageShell, publicColumnWidth } from "@/components/layout/PageShell";
 
 function visibleText(html: string) {
   return html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
@@ -123,7 +123,10 @@ export default function PostClient(props: { params: Promise<{ id: string }> }) {
   if (loading || query.isLoading) {
     return (
       <main className="py-8">
-        <PageShell variant="read" className="flex min-h-[400px] items-center justify-center">
+        <PageShell
+          variant="read"
+          className={`flex min-h-[400px] items-center justify-center ${publicColumnWidth}`}
+        >
           <LoadingSpinner size="lg" />
         </PageShell>
       </main>
@@ -133,17 +136,17 @@ export default function PostClient(props: { params: Promise<{ id: string }> }) {
   if (!post) {
     return (
       <main className="py-8">
-        <PageShell variant="read">
-        <Card className="mx-auto max-w-4xl">
-          <CardContent className="p-8 text-center">
-            <h1 className="text-2xl font-normal tracking-[-0.02em] font-heading mb-2">
-              Post not found
-            </h1>
-            <p className="text-muted-foreground">
-              The post you&apos;re looking for doesn&apos;t exist.
-            </p>
-          </CardContent>
-        </Card>
+        <PageShell variant="read" className={publicColumnWidth}>
+          <Card className="w-full">
+            <CardContent className="p-8 text-center">
+              <h1 className="text-2xl font-normal tracking-[-0.02em] font-heading mb-2">
+                Post not found
+              </h1>
+              <p className="text-muted-foreground">
+                The post you&apos;re looking for doesn&apos;t exist.
+              </p>
+            </CardContent>
+          </Card>
         </PageShell>
       </main>
     );
@@ -173,20 +176,16 @@ export default function PostClient(props: { params: Promise<{ id: string }> }) {
       <AnalyticsBeacon path={`/post/${post.id}`} postId={post.id} />
       <PageShell
         variant="read"
-        className={
-          hasToc
-            ? "relative z-10 bg-background grid items-start gap-10 lg:grid-cols-[14rem_1fr] lg:gap-16"
-            : "relative z-10 bg-background"
-        }
+        className={`relative z-10 bg-background ${publicColumnWidth}`}
       >
         {hasToc && (
-          <aside className="hidden lg:block">
+          <aside className="absolute bottom-0 right-full top-0 mr-6 hidden w-52 2xl:block">
             <div className="sticky top-24">
               <TableOfContents contentHtml={bodyHtml} />
             </div>
           </aside>
         )}
-        <article className={hasToc ? "min-w-0" : "mx-auto w-full max-w-3xl"}>
+        <article className="min-w-0 w-full">
           <h1 className="font-heading text-4xl font-normal tracking-[-0.04em] leading-[1.05] sm:text-5xl">
             {post.title}
           </h1>
@@ -251,7 +250,7 @@ export default function PostClient(props: { params: Promise<{ id: string }> }) {
             </div>
           )}
           {hasToc && (
-            <div className="mt-8 lg:hidden">
+            <div className="mt-8 2xl:hidden">
               <TableOfContents contentHtml={bodyHtml} />
             </div>
           )}
