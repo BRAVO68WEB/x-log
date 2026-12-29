@@ -134,7 +134,11 @@ async function proxyRequest(
       responseContentType?.includes("application/json") ||
       responseContentType?.includes("text") ||
       false;
-    const responseBody: BodyInit = asText ? decoded.toString("utf8") : decoded;
+    // Node's Buffer is backed by ArrayBufferLike, which DOM BodyInit rejects.
+    // Copy into a Uint8Array so binary payloads stay intact for NextResponse.
+    const responseBody: BodyInit = asText
+      ? decoded.toString("utf8")
+      : Uint8Array.from(decoded);
 
     // Create response with same status and headers
     const nextResponse = new NextResponse(responseBody, {
