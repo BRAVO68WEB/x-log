@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { decodeProxyBody } from "@/lib/proxy-body";
 import { headersForBackendProxy, platformIp } from "@/lib/proxy-headers";
 
 const BACKEND_API_URL =
@@ -64,6 +65,9 @@ async function proxyRequest(
   }
 
   const headers = headersForBackendProxy(request.headers, platformIp(request));
+  // Ask for an uncompressed body. A compressed payload whose Content-Encoding
+  // header is dropped below is what the browser then fails to parse as JSON.
+  headers.delete("accept-encoding");
   if (contentType?.includes("multipart/form-data")) {
     headers.delete("content-type");
   }
@@ -121,18 +125,16 @@ async function proxyRequest(
       }
     }
 
-    // Get response body based on content type
     const responseContentType = response.headers.get("content-type");
-    let responseBody: BodyInit;
-
-    if (responseContentType?.includes("application/json")) {
-      responseBody = await response.text();
-    } else if (responseContentType?.includes("text")) {
-      responseBody = await response.text();
-    } else {
-      // For binary content (images, etc.)
-      responseBody = await response.arrayBuffer();
-    }
+    const decoded = decodeProxyBody(
+      Buffer.from(await response.arrayBuffer()),
+      response.headers.get("content-encoding")
+    );
+    const asText =
+      responseContentType?.includes("application/json") ||
+      responseContentType?.includes("text") ||
+      false;
+    const responseBody: BodyInit = asText ? decoded.toString("utf8") : decoded;
 
     // Create response with same status and headers
     const nextResponse = new NextResponse(responseBody, {
